@@ -1254,7 +1254,7 @@
   "@festivalFilterTitle": {
     "description": "Title of the festival filter sheet and tooltip of its icon button"
   },
-  "festivalFilterSubtitle": "Narrow the list by category and region",
+  "festivalFilterSubtitle": "Narrow the list by year, category and region",
   "@festivalFilterSubtitle": {
     "description": "Subtitle of the festival filter sheet"
   },
@@ -1760,6 +1760,10 @@
   "selectYear": "Select year",
   "@selectYear": {
     "description": "Title of the calendar year selection dialog"
+  },
+  "year": "Year",
+  "@year": {
+    "description": "Section label for the year selector in the festival filter sheet"
   },
   "bengaliEraYear": "{year} Bangabda",
   "@bengaliEraYear": {

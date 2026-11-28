@@ -21,6 +21,7 @@ import 'package:tithi/services/storage_service.dart';
 import 'package:tithi/widgets/major_festival_card.dart';
 import 'package:tithi/widgets/festival_row_tile.dart';
 import 'package:tithi/widgets/festival_filter_chip.dart';
+import 'package:tithi/widgets/festival_filter_sheet.dart';
 
 class _NoHapticsNotifier extends AccessibilityNotifier {
   @override
@@ -97,66 +98,74 @@ void main() {
   }
 
   /// Finder for a category chip inside the open filter sheet.
-  ///
-  /// The labels also exist on the screen's inline strip behind the sheet, so
-  /// every sheet interaction has to be scoped to the modal.
   Finder sheetCategoryChip(String label) => find.descendant(
     of: find.byKey(const Key('festival-filter-sheet')),
     matching: find.widgetWithText(FestivalFilterChip, label),
   );
 
-  /// Finder for one chip on the inline strip under the search field.
-  Finder stripCategoryChip(String label) => find.descendant(
-    of: find.byKey(AllFestivalsScreen.categoryChipsKey),
-    matching: find.widgetWithText(FestivalFilterChip, label),
-  );
-
-  /// Finder for one arrow of the year selector row, scoped so unrelated
-  /// chevrons elsewhere on the screen cannot make the tap ambiguous.
+  /// Finder for one arrow of the sheet's year row, scoped so unrelated
+  /// chevrons elsewhere cannot make the tap ambiguous.
   Finder yearArrow(IconData icon) => find.descendant(
-    of: find.byKey(AllFestivalsScreen.yearSelectorKey),
+    of: find.byKey(festivalFilterYearKey),
     matching: find.byIcon(icon),
   );
 
-  /// Opens the app-bar filter sheet, optionally stages a category/region (or
-  /// taps Reset), then applies with Done.
+  /// Taps [finder] inside the open sheet, scrolling it into view first: the
+  /// sheet is taller than the test surface once the year row is included.
+  Future<void> tapInSheet(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  /// Opens the app-bar filter sheet, optionally stages a year step,
+  /// category/region (or taps Reset), then applies with Done.
   Future<void> applyFilters(
     WidgetTester tester, {
     String? category,
     String? region,
+    int yearDelta = 0,
     bool reset = false,
   }) async {
     await tester.tap(find.byIcon(Icons.tune_rounded));
     await tester.pumpAndSettle();
     if (reset) {
-      await tester.tap(
+      await tapInSheet(
+        tester,
         find.descendant(
           of: find.byKey(const Key('festival-filter-sheet')),
           matching: find.text('Reset'),
         ),
       );
-      await tester.pumpAndSettle();
+    }
+    if (yearDelta != 0) {
+      final arrow = yearDelta > 0
+          ? Icons.chevron_right_rounded
+          : Icons.chevron_left_rounded;
+      for (var i = 0; i < yearDelta.abs(); i++) {
+        await tapInSheet(tester, yearArrow(arrow));
+      }
     }
     if (category != null) {
-      await tester.tap(sheetCategoryChip(category));
-      await tester.pumpAndSettle();
+      await tapInSheet(tester, sheetCategoryChip(category));
     }
     if (region != null) {
-      await tester.tap(
+      await tapInSheet(
+        tester,
         find.descendant(
           of: find.byKey(const Key('festival-filter-sheet')),
           matching: find.text(region),
         ),
       );
-      await tester.pumpAndSettle();
     }
-    await tester.tap(
+    await tapInSheet(
+      tester,
       find.descendant(
         of: find.byKey(const Key('festival-filter-sheet')),
         matching: find.text('Done'),
       ),
     );
-    await tester.pumpAndSettle();
   }
 
   group('sortDatedFestivals', () {
@@ -809,7 +818,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('search icon shares the chip strip and closing restores it', (
+    testWidgets('the search icon opens a field below the app bar', (
       tester,
     ) async {
       // Arrange
@@ -821,48 +830,29 @@ void main() {
         ],
       );
 
-      // Assert: no permanent search bar; the strip owns the single body row
-      // and carries a leading search icon.
+      // Assert: the title is the app bar's, with a search action beside it.
       expect(find.byType(M3ESearchBar), findsNothing);
-      final strip = find.byKey(AllFestivalsScreen.categoryChipsKey);
-      expect(strip, findsOneWidget);
+      expect(find.text('All Festivals'), findsOneWidget);
       expect(find.byKey(AllFestivalsScreen.searchButtonKey), findsOneWidget);
 
-      // Every category filter, in enum order, including the curated Featured.
-      const labels = ['All', 'Major', 'Vrat', 'Recurring', 'Featured'];
-      for (final label in labels) {
-        expect(
-          find.descendant(of: strip, matching: find.text(label)),
-          findsOneWidget,
-        );
-      }
-
-      // Default state: All is selected, nothing is narrowed.
-      expect(
-        tester.widget<FestivalFilterChip>(stripCategoryChip('All')).selected,
-        isTrue,
-      );
-      for (final label in labels.skip(1)) {
-        expect(
-          tester.widget<FestivalFilterChip>(stripCategoryChip(label)).selected,
-          isFalse,
-        );
-      }
-
-      // Tapping search replaces the strip with a focused field; closing it
-      // gives the row back to the chips.
+      // Tapping search opens a field as a second app-bar row; the title stays.
       await tester.tap(find.byKey(AllFestivalsScreen.searchButtonKey));
       await tester.pumpAndSettle();
       expect(find.byType(M3ESearchBar), findsOneWidget);
-      expect(strip, findsNothing);
+      expect(find.text('All Festivals'), findsOneWidget);
+      expect(
+        tester.getRect(find.byType(M3ESearchBar)).top,
+        greaterThan(tester.getRect(find.text('All Festivals')).bottom),
+        reason: 'the field belongs below the title, not in its slot',
+      );
       await tester.tap(find.byIcon(Icons.close_rounded));
       await tester.pumpAndSettle();
       expect(find.byType(M3ESearchBar), findsNothing);
-      expect(strip, findsOneWidget);
+      expect(find.text('All Festivals'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Featured chip narrows to the curated flagships', (
+    testWidgets('the Featured category narrows to the curated flagships', (
       tester,
     ) async {
       // Arrange: two curated flagships (one a vrat, to prove the flag is not
@@ -890,16 +880,9 @@ void main() {
       );
 
       // Act
-      await tester.tap(stripCategoryChip('Featured'));
-      await tester.pumpAndSettle();
+      await applyFilters(tester, category: 'Featured');
 
       // Assert: only the flagged entries remain, both as the large card.
-      expect(
-        tester
-            .widget<FestivalFilterChip>(stripCategoryChip('Featured'))
-            .selected,
-        isTrue,
-      );
       expect(find.text('Ordinary Major'), findsNothing);
       expect(find.text('Flagship Major'), findsOneWidget);
       expect(find.text('Featured Vrat'), findsOneWidget);
@@ -909,7 +892,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('inline chip and filter sheet share one selection', (
+    testWidgets('the sheet reopens with the applied selection staged', (
       tester,
     ) async {
       // Arrange
@@ -930,9 +913,12 @@ void main() {
         ]),
       );
 
-      // Chip -> sheet: opening the sheet shows the strip's choice staged.
-      await tester.tap(stripCategoryChip('Recurring'));
-      await tester.pumpAndSettle();
+      // Apply Recurring through the sheet.
+      await applyFilters(tester, category: 'Recurring');
+      expect(find.text('Beta Recurring'), findsOneWidget);
+      expect(find.text('Alpha Major'), findsNothing);
+
+      // Reopening stages the applied choice, not the default.
       await tester.tap(find.byIcon(Icons.tune_rounded));
       await tester.pumpAndSettle();
       expect(
@@ -945,67 +931,6 @@ void main() {
         tester.widget<FestivalFilterChip>(sheetCategoryChip('All')).selected,
         isFalse,
       );
-
-      // Sheet -> chip: applying Major in the sheet moves the strip's tint.
-      await tester.tap(sheetCategoryChip('Major'));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byKey(const Key('festival-filter-sheet')),
-          matching: find.text('Done'),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<FestivalFilterChip>(stripCategoryChip('Major')).selected,
-        isTrue,
-      );
-      expect(
-        tester
-            .widget<FestivalFilterChip>(stripCategoryChip('Recurring'))
-            .selected,
-        isFalse,
-      );
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('a region picked in the sheet survives a chip tap', (
-      tester,
-    ) async {
-      // Arrange: one pan-India major plus a vrat rooted in each of two zones.
-      final today = todayOnly();
-      final panMajor = fixture(id: 'pan', name: 'Pan Major');
-      final southVrat = fixture(
-        id: 'south',
-        name: 'South Vrat',
-        category: 'vrat',
-        regions: const ['south'],
-      );
-      final northVrat = fixture(
-        id: 'north',
-        name: 'North Vrat',
-        category: 'vrat',
-        regions: const ['north'],
-      );
-      await pumpScreen(
-        tester,
-        occurrences: sortDatedFestivals([
-          (festival: panMajor, date: today),
-          (festival: southVrat, date: today.add(const Duration(days: 1))),
-          (festival: northVrat, date: today.add(const Duration(days: 2))),
-        ]),
-      );
-
-      // Act: narrow by region in the sheet, then by category on the strip.
-      await applyFilters(tester, region: 'South India');
-      expect(find.text('North Vrat'), findsNothing);
-      await tester.tap(stripCategoryChip('Vrat'));
-      await tester.pumpAndSettle();
-
-      // Assert: the chip only changed the category, so the region still bites.
-      expect(find.text('South Vrat'), findsOneWidget);
-      expect(find.text('North Vrat'), findsNothing);
-      expect(find.text('Pan Major'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -1055,8 +980,8 @@ void main() {
     });
 
     testWidgets('app bar title is left-aligned, not centered', (tester) async {
-      // The year stepper widens the actions strip; with the theme's centered
-      // title the text would drift into the leftover middle space.
+      // The search + filter actions widen the actions strip; with the theme's
+      // centered title the text would drift into the leftover middle space.
       await pumpScreen(
         tester,
         occurrences: [
@@ -1069,7 +994,7 @@ void main() {
     });
 
     testWidgets(
-      'year selector defaults to the current year and steps forward',
+      'the sheet year defaults to the current year and steps forward',
       (tester) async {
         // Arrange: each year resolves to its own fixture, so the displayed
         // festival proves which year's list is on screen.
@@ -1094,23 +1019,66 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Assert: opens on the current year's list, with its year shown.
+        // Assert: opens on the current year's list.
         expect(find.text('Current Year Festival'), findsOneWidget);
-        expect(find.text('${today.year}'), findsOneWidget);
 
-        // Act: the forward arrow steps to the next year.
-        await tester.tap(yearArrow(Icons.chevron_right_rounded));
+        // Act: the sheet shows the current year; the forward arrow steps it and
+        // Done applies.
+        await tester.tap(find.byIcon(Icons.tune_rounded));
         await tester.pumpAndSettle();
+        expect(find.text('${today.year}'), findsOneWidget);
+        await tapInSheet(tester, yearArrow(Icons.chevron_right_rounded));
+        expect(find.text('${today.year + 1}'), findsOneWidget);
+        await tapInSheet(
+          tester,
+          find.descendant(
+            of: find.byKey(const Key('festival-filter-sheet')),
+            matching: find.text('Done'),
+          ),
+        );
 
         // Assert: the next year's list replaced the current one.
         expect(find.text('Next Year Festival'), findsOneWidget);
         expect(find.text('Current Year Festival'), findsNothing);
-        expect(find.text('${today.year + 1}'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
 
-    testWidgets('previous-year arrow loads the previous year\'s list', (
+    testWidgets('Reset returns the year to the current year', (tester) async {
+      // Arrange: each year resolves to its own fixture.
+      final today = todayOnly();
+      final current = fixture(id: 'cur', name: 'Current Year Festival');
+      final past = fixture(id: 'old', name: 'Past Year Festival');
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            allFestivalOccurrencesProvider.overrideWith((ref, year) {
+              return Future.value([
+                if (year == today.year)
+                  (festival: current, date: today)
+                else
+                  (festival: past, date: DateTime(year, 3, 5)),
+              ]);
+            }),
+            accessibilityProvider.overrideWith(_NoHapticsNotifier.new),
+          ],
+          child: const MaterialApp(home: AllFestivalsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Move to the previous year and apply.
+      await applyFilters(tester, yearDelta: -1);
+      expect(find.text('Past Year Festival'), findsOneWidget);
+
+      // Reset in the sheet returns the year to the current one.
+      await applyFilters(tester, reset: true);
+      expect(find.text('Current Year Festival'), findsOneWidget);
+      expect(find.text('Past Year Festival'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the sheet year arrow loads the previous year\'s list', (
       tester,
     ) async {
       // Arrange: step back from the current year to a list of past dates.
@@ -1136,15 +1104,22 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Act: the back arrow steps to the previous year.
-      await tester.tap(yearArrow(Icons.chevron_left_rounded));
+      // Act: the back arrow in the sheet steps to the previous year.
+      await tester.tap(find.byIcon(Icons.tune_rounded));
       await tester.pumpAndSettle();
+      await tapInSheet(tester, yearArrow(Icons.chevron_left_rounded));
+      await tapInSheet(
+        tester,
+        find.descendant(
+          of: find.byKey(const Key('festival-filter-sheet')),
+          matching: find.text('Done'),
+        ),
+      );
 
       // Assert: the previous year's list is shown, with that year's date on
       // the row (no "in N days" suffix for past years).
       expect(find.text('Past Year Festival'), findsOneWidget);
       expect(find.text('Current Year Festival'), findsNothing);
-      expect(find.text('$pastYear'), findsOneWidget);
       expect(
         find.textContaining('in '),
         findsNothing,

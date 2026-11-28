@@ -2,37 +2,49 @@ import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/calendar/festival_year_window.dart';
+import '../core/format/date_only.dart';
 import '../features/settings/widgets/region_settings.dart';
 import '../l10n/app_localizations.dart';
 import '../models/festival_filter.dart';
 import '../models/festival_region.dart';
 import '../core/feedback/app_haptics.dart';
+import '../providers/calendar_provider.dart';
 import '../theme/app_metrics.dart';
+import '../theme/app_typography.dart';
 import 'app_bottom_sheet.dart';
 import 'app_buttons.dart';
 import 'festival_filter_chip.dart';
 import 'settings_widgets.dart';
 
-/// Opens the category + region filter sheet for the all-festivals list.
+/// What the filter sheet hands back: the staged filters plus the chosen year.
+typedef FestivalFilterResult = ({FestivalFilterSelection filters, int year});
+
+/// Opens the year + category + region sheet for the all-festivals list.
 ///
-/// Returns the chosen [FestivalFilterSelection], or `null` when the sheet is
-/// dismissed without applying — the caller keeps its current filters in that
+/// Returns the staged [FestivalFilterResult], or `null` when the sheet is
+/// dismissed without applying — the caller keeps its current selection in that
 /// case. Choices are staged locally, so tapping chips does not disturb the
 /// list behind the sheet.
-Future<FestivalFilterSelection?> showFestivalFilterSheet(
+Future<FestivalFilterResult?> showFestivalFilterSheet(
   BuildContext context, {
   required FestivalFilterSelection initial,
+  required int initialYear,
 }) {
-  return AppBottomSheet.show<FestivalFilterSelection>(
+  return AppBottomSheet.show<FestivalFilterResult>(
     context,
-    builder: (_) => _FestivalFilterSheet(initial: initial),
+    builder: (_) => _FestivalFilterSheet(
+      initial: initial,
+      initialYear: initialYear,
+    ),
   );
 }
 
 class _FestivalFilterSheet extends ConsumerStatefulWidget {
-  const _FestivalFilterSheet({required this.initial});
+  const _FestivalFilterSheet({required this.initial, required this.initialYear});
 
   final FestivalFilterSelection initial;
+  final int initialYear;
 
   @override
   ConsumerState<_FestivalFilterSheet> createState() =>
@@ -42,9 +54,15 @@ class _FestivalFilterSheet extends ConsumerStatefulWidget {
 class _FestivalFilterSheetState extends ConsumerState<_FestivalFilterSheet> {
   late FestivalCategoryFilter _category = widget.initial.category;
   late FestivalRegion _region = widget.initial.region;
+  late int _year = widget.initialYear;
+
+  /// The year the list opens on, which Reset returns to.
+  int get _currentYear => dateOnly(ref.read(todayDateProvider)).year;
 
   bool get _isActive =>
-      _category != FestivalCategoryFilter.all || _region != FestivalRegion.all;
+      _category != FestivalCategoryFilter.all ||
+      _region != FestivalRegion.all ||
+      _year != _currentYear;
 
   void _haptic() {
     AppHaptics.tap(ref);
@@ -62,12 +80,34 @@ class _FestivalFilterSheetState extends ConsumerState<_FestivalFilterSheet> {
     setState(() => _region = region);
   }
 
+  void _shiftYear(int delta) {
+    final next = (_year + delta).clamp(kFestivalFirstYear, kFestivalLastYear);
+    if (next == _year) return;
+    _haptic();
+    setState(() => _year = next);
+  }
+
+  Future<void> _pickYear() async {
+    _haptic();
+    final picked = await M3EDatePicker.show(
+      context,
+      initialDate: DateTime(_year),
+      firstDate: DateTime(kFestivalFirstYear),
+      lastDate: DateTime(kFestivalLastYear, 12, 31),
+      initialCalendarMode: M3EDatePickerMode.year,
+    );
+    if (picked == null || picked.year == _year || !mounted) return;
+    _haptic();
+    setState(() => _year = picked.year);
+  }
+
   void _reset() {
     if (!_isActive) return;
     _haptic();
     setState(() {
       _category = FestivalCategoryFilter.all;
       _region = FestivalRegion.all;
+      _year = _currentYear;
     });
   }
 
@@ -75,7 +115,10 @@ class _FestivalFilterSheetState extends ConsumerState<_FestivalFilterSheet> {
     _haptic();
     Navigator.pop(
       context,
-      FestivalFilterSelection(category: _category, region: _region),
+      (
+        filters: FestivalFilterSelection(category: _category, region: _region),
+        year: _year,
+      ),
     );
   }
 
@@ -122,11 +165,62 @@ class _FestivalFilterSheetState extends ConsumerState<_FestivalFilterSheet> {
           const SizedBox(height: AppSpacing.s6),
           Text(
             l10n?.festivalFilterSubtitle ??
-                'Narrow the list by category and region',
+                'Narrow the list by year, category and region',
             textAlign: TextAlign.center,
             style: m3e.typeScale.bodySmall.copyWith(
               color: m3e.colorScheme.onSurfaceVariant,
             ),
+          ),
+          const SizedBox(height: AppSpacing.s24),
+          SettingsSectionHeader(l10n?.year ?? 'Year'),
+          Row(
+            key: festivalFilterYearKey,
+            children: [
+              AppIconButton(
+                tooltip: l10n?.previousYear ?? 'Previous year',
+                onPressed: _year > kFestivalFirstYear
+                    ? () => _shiftYear(-1)
+                    : null,
+                icon: const Icon(
+                  Icons.chevron_left_rounded,
+                  size: AppIconSize.medium,
+                ),
+              ),
+              Expanded(
+                child: AppButton(
+                  style: M3EButtonStyle.text,
+                  onPressed: _pickYear,
+                  // _pickYear already buzzes.
+                  haptic: false,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '$_year',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: AppTypography.semibold,
+                        ),
+                      ),
+                      const Icon(
+                        Icons.expand_more_rounded,
+                        size: AppIconSize.small,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              AppIconButton(
+                tooltip: l10n?.nextYear ?? 'Next year',
+                onPressed: _year < kFestivalLastYear
+                    ? () => _shiftYear(1)
+                    : null,
+                icon: const Icon(
+                  Icons.chevron_right_rounded,
+                  size: AppIconSize.medium,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.s24),
           SettingsSectionHeader(l10n?.category ?? 'Category'),
@@ -184,3 +278,7 @@ class _FestivalFilterSheetState extends ConsumerState<_FestivalFilterSheet> {
     );
   }
 }
+
+/// Key of the sheet's year stepper, so tests can reach its arrows without
+/// matching unrelated chevrons elsewhere.
+const Key festivalFilterYearKey = ValueKey('festival-filter-year');

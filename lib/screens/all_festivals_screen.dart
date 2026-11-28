@@ -15,9 +15,7 @@ import '../features/countdown/providers/festival_occurrences_provider.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_metrics.dart';
 import '../theme/app_motion.dart';
-import '../theme/app_typography.dart';
 import '../features/sheets/sheet_launcher.dart';
-import '../widgets/festival_filter_chip.dart';
 import '../widgets/festival_filter_sheet.dart';
 import '../widgets/festival_row_tile.dart';
 import '../widgets/major_festival_card.dart';
@@ -35,29 +33,20 @@ import '../core/navigation/home_tab.dart';
 import '../core/format/date_only.dart';
 import '../features/countdown/domain/target_resolution.dart';
 
-/// Years the festival list can resolve for. Matches the calendar's Gregorian
-/// year picker range (`features/calendar/widgets/calendar_year_picker.dart`),
-/// which is the bundled ephemeris window; the year selector's arrows clamp to
-/// it.
-const int kFestivalFirstYear = 1976;
-const int kFestivalLastYear = 2076;
-
 /// Full browsable list behind the home card's "View all N festivals" button:
 /// every festival sorted by the selected year's occurrence date, January
-/// first, with the date on each row. A year selector (chevron arrows plus a
-/// tappable year that opens a picker) loads any year's list, not just the
-/// current one — each year resolves independently through
-/// [allFestivalOccurrencesProvider]. On open the current year's list
-/// auto-scrolls to the current point (first festival dated today or later);
-/// other years open at January. The chip strip leading the list applies the
-/// category (All / Major / Vrat / Recurring / Featured) in one tap; its search
-/// icon reveals a field that filters by name/category/description in the same
-/// slot, so no permanent search bar steals list height. The app-bar filter
-/// button opens a sheet with the same categories plus region (all regions or
-/// one zone) narrowing; search and filters compose, and a dot on the button
-/// marks an active filter. Tapping a row opens the festival detail
-/// sheet with the row's occurrence date, so the sheet can backfill that day's
-/// panchang (timings, puja/paran windows).
+/// first, with the date on each row. The app-bar filter sheet owns the whole
+/// selection: the year (chevron arrows plus a tappable year that opens a
+/// picker), the category (All / Major / Vrat / Recurring / Featured) and the
+/// region (all regions or one zone). Each year resolves independently through
+/// [allFestivalOccurrencesProvider]; on open the current year's list
+/// auto-scrolls to the current point (first festival dated today or later),
+/// other years open at January. The app-bar search icon turns the bar into a
+/// field that filters by name/category/description in place, so search and
+/// filters compose and a dot on the filter button marks an active filter.
+/// Tapping a row opens the festival detail sheet with the row's occurrence
+/// date, so the sheet can backfill that day's panchang (timings, puja/paran
+/// windows).
 class AllFestivalsScreen extends ConsumerStatefulWidget {
   const AllFestivalsScreen({
     super.key,
@@ -83,18 +72,9 @@ class AllFestivalsScreen extends ConsumerStatefulWidget {
   /// below the shell's overlay).
   final ValueChanged<bool>? onDrawerStateChanged;
 
-  /// Key of the inline category strip under the search field, so tests (and
-  /// future tooltips) can address it without matching the same chip labels the
-  /// filter sheet renders.
-  static const categoryChipsKey = ValueKey('all-festivals-category-chips');
-
-  /// Key of the search icon that sits at the start of the chip strip, so tests
-  /// can open search without matching the field's own decorative search icon.
+  /// Key of the app-bar search icon, so tests can open search without matching
+  /// the field's own decorative search icon.
   static const searchButtonKey = ValueKey('all-festivals-search-button');
-
-  /// Key of the app-bar year stepper, so tests can reach its arrows without
-  /// matching unrelated chevrons elsewhere on the screen.
-  static const yearSelectorKey = ValueKey('all-festivals-year-selector');
 
   @override
   ConsumerState<AllFestivalsScreen> createState() => _AllFestivalsScreenState();
@@ -107,15 +87,15 @@ class _AllFestivalsScreenState extends ConsumerState<AllFestivalsScreen> {
   Timer? _searchDebounce;
   String _query = '';
 
-  /// Search is a tap-away action, not a permanent bar: the chip strip owns the
-  /// single body row by default and the field replaces it only while searching,
-  /// so the list keeps the reclaimed vertical space.
+  /// Search is a tap-away action, not a permanent bar: the app bar shows the
+  /// title until the search icon turns it into a field, so the list keeps the
+  /// reclaimed vertical space.
   bool _searchOpen = false;
   FestivalFilterSelection _filters = const FestivalFilterSelection();
 
-  /// The year whose list is shown. Defaults to today's year; the selector
-  /// row changes it and every year resolves independently (each family
-  /// instance keeps its own snapshot-backed list).
+  /// The year whose list is shown. Defaults to today's year; the filter sheet
+  /// changes it and every year resolves independently (each family instance
+  /// keeps its own snapshot-backed list).
   late int _selectedYear = dateOnly(ref.read(todayDateProvider)).year;
 
   // Leak-free auto-scroll token: an int key, NOT the list itself, so the
@@ -156,8 +136,8 @@ class _AllFestivalsScreenState extends ConsumerState<AllFestivalsScreen> {
     });
   }
 
-  /// Reveals the search field in the chip strip's slot and focuses it, so the
-  /// first keystrokes land in the field without an extra tap.
+  /// Reveals the search field in the app bar and focuses it, so the first
+  /// keystrokes land in the field without an extra tap.
   void _openSearch() {
     AppHaptics.tap(ref);
     setState(() => _searchOpen = true);
@@ -166,9 +146,9 @@ class _AllFestivalsScreenState extends ConsumerState<AllFestivalsScreen> {
     });
   }
 
-  /// Drops out of search: clears any pending query and gives the row back to
-  /// the category chips. The debounce is cancelled so a keystroke typed just
-  /// before closing cannot resurrect the query afterwards.
+  /// Drops out of search: clears any pending query and gives the app bar back
+  /// to the title. The debounce is cancelled so a keystroke typed just before
+  /// closing cannot resurrect the query afterwards.
   void _closeSearch() {
     AppHaptics.tap(ref);
     _searchDebounce?.cancel();
@@ -180,49 +160,20 @@ class _AllFestivalsScreenState extends ConsumerState<AllFestivalsScreen> {
     });
   }
 
+  /// Opens the year + category + region sheet and applies both the staged
+  /// filters and the chosen year in one go.
   Future<void> _openFilters() async {
-    final result = await showFestivalFilterSheet(context, initial: _filters);
-    if (!mounted || result == null || result == _filters) return;
-    setState(() => _filters = result);
-  }
-
-  /// Applies a category from the inline strip, keeping the sheet's region
-  /// narrowing (the two dimensions compose, so a chip must not silently clear
-  /// the region the user picked).
-  void _selectCategory(FestivalCategoryFilter category) {
-    if (category == _filters.category) return;
-    AppHaptics.tap(ref);
-    setState(() => _filters = _filters.copyWith(category: category));
-  }
-
-  /// Steps the year selector by [delta], clamped to the ephemeris window.
-  /// Out-of-range arrows are disabled, so the clamp is only a guard.
-  void _shiftYear(int delta) {
-    final next = (_selectedYear + delta).clamp(
-      kFestivalFirstYear,
-      kFestivalLastYear,
-    );
-    if (next == _selectedYear) return;
-    AppHaptics.tap(ref);
-    setState(() => _selectedYear = next);
-  }
-
-  /// Opens the same expressive year picker the calendar header uses
-  /// (`features/calendar/widgets/calendar_year_picker.dart`), bounded to the
-  /// ephemeris window, and applies the picked year.
-  Future<void> _pickYear() async {
-    AppHaptics.tap(ref);
-    final picked = await M3EDatePicker.show(
+    final result = await showFestivalFilterSheet(
       context,
-      initialDate: DateTime(_selectedYear),
-      firstDate: DateTime(kFestivalFirstYear),
-      lastDate: DateTime(kFestivalLastYear, 12, 31),
-      initialCalendarMode: M3EDatePickerMode.year,
+      initial: _filters,
+      initialYear: _selectedYear,
     );
-    if (picked == null || picked.year == _selectedYear) return;
-    if (!mounted) return;
-    AppHaptics.tap(ref);
-    setState(() => _selectedYear = picked.year);
+    if (!mounted || result == null) return;
+    if (result.filters == _filters && result.year == _selectedYear) return;
+    setState(() {
+      _filters = result.filters;
+      _selectedYear = result.year;
+    });
   }
 
   List<DatedFestival> _visible(List<DatedFestival> all) {
@@ -288,205 +239,95 @@ class _AllFestivalsScreenState extends ConsumerState<AllFestivalsScreen> {
     return PageScaffold(
       drawer: widget.onSelectTab == null ? null : const AppDrawer(),
       onDrawerChanged: widget.onDrawerStateChanged,
+      hideAppBarOnScroll: widget.onSelectTab != null,
       leading: widget.onSelectTab == null
           ? const HapticBackButton()
           : const AppDrawerButton(),
+      // The search icon opens the field as a second app-bar row instead of
+      // replacing the title, so the screen keeps its name while filtering.
       title: Text(l10n?.allFestivals ?? 'All Festivals'),
-      // The year stepper widens the actions strip; a themed centered title
-      // would then sit in the leftover middle space and look off-center.
       centerTitle: false,
-      actions: [
-        _buildYearStepper(context),
-        AppIconButton(
-          tooltip: l10n?.festivalFilterTitle ?? 'Filter festivals',
-          onPressed: _openFilters,
-          icon: M3EBadge(
-            showDot: _filters.isActive,
-            backgroundColor: context.colors.primary,
-            child: Icon(
-              Icons.tune_rounded,
-              color: _filters.isActive ? context.colors.primary : null,
-            ),
-          ),
-        ),
-      ],
-      // Shared page frame: 12dp gutter and the 800 reading width. The filter
-      // strip and list sit inside it, so their own horizontal padding is gone
-      // and the cards line up with the home screen's.
-      body: ScreenBody(
-        child: Column(
-          children: [
-            _buildFilterStrip(context),
-            Expanded(
-              child: occurrencesAsync.when(
-                // Same stale-first pattern as the home card: a recompute
-                // (e.g. midnight rollover) keeps the old list up instead
-                // of flashing a skeleton.
-                skipLoadingOnReload: true,
-                data: (items) =>
-                    _buildList(context, items, today, _selectedYear),
-                loading: () =>
-                    _OccurrencesLoading(bottomInset: widget.bottomContentInset),
-                error: (error, _) => _OccurrencesError(
-                  message:
-                      l10n?.couldNotLoadFestivals ??
-                      'Could not load festivals. Please try again.',
-                  onRetry: () => ref.invalidate(
-                    allFestivalOccurrencesProvider(_selectedYear),
+      bottom: _searchOpen
+          ? PreferredSize(
+              // 56dp field + 8dp above / 12dp below.
+              preferredSize: const Size.fromHeight(76),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.s16,
+                  AppSpacing.s8,
+                  AppSpacing.s16,
+                  AppSpacing.s12,
+                ),
+                child: _buildSearchField(context),
+              ),
+            )
+          : null,
+      actions: _searchOpen
+          ? const []
+          : [
+              AppIconButton(
+                key: AllFestivalsScreen.searchButtonKey,
+                tooltip: l10n?.searchFestivalsHint ?? 'Search festivals',
+                onPressed: _openSearch,
+                icon: const Icon(Icons.search_rounded),
+              ),
+              AppIconButton(
+                tooltip: l10n?.festivalFilterTitle ?? 'Filter festivals',
+                onPressed: _openFilters,
+                icon: M3EBadge(
+                  showDot: _filters.isActive,
+                  backgroundColor: context.colors.primary,
+                  child: Icon(
+                    Icons.tune_rounded,
+                    color: _filters.isActive ? context.colors.primary : null,
                   ),
                 ),
               ),
+            ],
+      // Shared page frame: 12dp gutter and the 800 reading width, so the cards
+      // line up with the home screen's.
+      body: ScreenBody(
+        child: occurrencesAsync.when(
+          // Same stale-first pattern as the home card: a recompute
+          // (e.g. midnight rollover) keeps the old list up instead
+          // of flashing a skeleton.
+          skipLoadingOnReload: true,
+          data: (items) => _buildList(context, items, today, _selectedYear),
+          loading: () =>
+              _OccurrencesLoading(bottomInset: widget.bottomContentInset),
+          error: (error, _) => _OccurrencesError(
+            message:
+                l10n?.couldNotLoadFestivals ??
+                'Could not load festivals. Please try again.',
+            onRetry: () => ref.invalidate(
+              allFestivalOccurrencesProvider(_selectedYear),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  /// App-bar year stepper: a back arrow, the tappable year (opens the
-  /// Material year picker) and a forward arrow. It lives in the actions
-  /// strip instead of the body so the list keeps its full height, while
-  /// year stepping stays one tap away and always visible. Arrows disable
-  /// at the ephemeris window's edges, so a tap never resolves a year the
-  /// engine cannot compute.
-  Widget _buildYearStepper(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final canGoBack = _selectedYear > kFestivalFirstYear;
-    final canGoForward = _selectedYear < kFestivalLastYear;
-    return Row(
-      key: AllFestivalsScreen.yearSelectorKey,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AppIconButton(
-          tooltip: l10n?.previousYear ?? 'Previous year',
-          onPressed: canGoBack ? () => _shiftYear(-1) : null,
-          icon: const Icon(
-            Icons.chevron_left_rounded,
-            size: AppIconSize.medium,
-          ),
-        ),
-        M3ETooltip(
-          message: l10n?.selectYear ?? 'Select year',
-          child: InkWell(
-            onTap: _pickYear,
-            borderRadius: BorderRadius.circular(AppRadius.chip),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.s4,
-                vertical: AppSpacing.s8,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '$_selectedYear',
-                    style: Theme.of(context).textTheme.titleSmall
-                        ?.copyWith(fontWeight: AppTypography.semibold),
-                  ),
-                  const Icon(
-                    Icons.expand_more_rounded,
-                    size: AppIconSize.small,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        AppIconButton(
-          tooltip: l10n?.nextYear ?? 'Next year',
-          onPressed: canGoForward ? () => _shiftYear(1) : null,
-          icon: const Icon(
-            Icons.chevron_right_rounded,
-            size: AppIconSize.medium,
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// The single body row above the list. By default the chip strip carries a
-  /// search icon at its leading edge; while searching, the field takes over
-  /// this same slot. Search is therefore a tap away without a permanently
-  /// visible bar stealing list height.
-  Widget _buildFilterStrip(BuildContext context) {
-    if (_searchOpen || _query.isNotEmpty) return _buildSearchField(context);
-    return _buildCategoryChips(context);
-  }
-
-  /// Inline search field revealed by the strip's search icon. A single trailing
-  /// close button dismisses search and clears the query with it — two adjacent
-  /// X buttons (clear text vs. close field) read as duplicate dismiss actions.
+  /// Search field that opens as a second app-bar row while searching. A single
+  /// trailing close button dismisses search and clears the query with it — two
+  /// adjacent X buttons (clear text vs. close field) read as duplicate dismiss
+  /// actions.
   Widget _buildSearchField(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(
-        top: AppSpacing.s8,
-        bottom: AppSpacing.s12,
-      ),
-      child: AppSearchField(
-        controller: _searchController,
-        focusNode: _searchFocusNode,
-        hintText: l10n?.searchFestivalsHint ?? 'Search festivals',
-        trailing: [
-          AppIconButton(
-            icon: const Icon(Icons.close_rounded),
-            tooltip: l10n?.closeFestivalSearch ?? 'Close search',
-            onPressed: _closeSearch,
-            // _closeSearch already calls AppHaptics.tap.
-            haptic: false,
-          ),
-        ],
-        onChanged: _onSearchChanged,
-      ),
-    );
-  }
-
-  /// The filter sheet's category dimension, surfaced as a chip strip with a
-  /// search icon at its leading edge so the common narrowing (and Featured)
-  /// and search both take one tap.
-  ///
-  /// Both entry points write the same [_filters] state: a chip tap updates the
-  /// category through `copyWith`, and the sheet opens already showing that
-  /// choice. The chips scroll horizontally instead of wrapping, while the
-  /// search icon stays pinned at the start; the list keeps its height on narrow
-  /// screens and at large text scales.
-  Widget _buildCategoryChips(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(
-        top: AppSpacing.s8,
-        bottom: AppSpacing.s12,
-      ),
-      child: Row(
-        children: [
-          AppIconButton(
-            key: AllFestivalsScreen.searchButtonKey,
-            tooltip: l10n?.searchFestivalsHint ?? 'Search festivals',
-            onPressed: _openSearch,
-            icon: const Icon(Icons.search_rounded),
-          ),
-          const SizedBox(width: AppSpacing.s4),
-          Expanded(
-            child: SingleChildScrollView(
-              key: AllFestivalsScreen.categoryChipsKey,
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final filter in FestivalCategoryFilter.values)
-                    Padding(
-                      padding: const EdgeInsets.only(right: AppSpacing.s8),
-                      child: FestivalFilterChip(
-                        label: festivalCategoryFilterLabel(l10n, filter),
-                        selected: _filters.category == filter,
-                        onTap: () => _selectCategory(filter),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+    return AppSearchField(
+      controller: _searchController,
+      focusNode: _searchFocusNode,
+      hintText: l10n?.searchFestivalsHint ?? 'Search festivals',
+      trailing: [
+        AppIconButton(
+          icon: const Icon(Icons.close_rounded),
+          tooltip: l10n?.closeFestivalSearch ?? 'Close search',
+          onPressed: _closeSearch,
+          // _closeSearch already calls AppHaptics.tap.
+          haptic: false,
+        ),
+      ],
+      onChanged: _onSearchChanged,
     );
   }
 

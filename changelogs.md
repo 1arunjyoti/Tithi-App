@@ -18,6 +18,17 @@ Format:
 - <where it lives: files / services / providers>
 ```
 
+## 2026-11-28 - 0.9.16+49
+
+### Scroll-aware app bars
+
+- The Today and in-shell Festivals app bars slide away on downward vertical scrolling and return on upward scrolling; pushed pages keep their app bars fixed. The opt-in behavior lives in `widgets/page_scaffold.dart`, enabled by `screens/home_screen.dart` and `screens/all_festivals_screen.dart`.
+- A hidden bar leaves no blank band: the body reclaims the vacated strip instead of staying pinned a bar height down. `_SlidingAppBarInset` in `widgets/page_scaffold.dart` scales the Scaffold-inflated `MediaQuery.padding.top` by the bar's reveal, so the page runs edge to edge under the transparent status bar. Keep that wrapper while `hideAppBarOnScroll` is on.
+- All Festivals keeps its whole selection in the app-bar filter sheet: year (stepper + picker), category and region, returned together as `FestivalFilterResult`. The inline chip strip is gone; the search icon sits in the app bar and opens a field as a second app-bar row (the title stays). Reset clears the category/region and returns the year to the current year. `screens/all_festivals_screen.dart`, `widgets/festival_filter_sheet.dart`; the year window lives in `core/calendar/festival_year_window.dart`.
+- The Today list starts flush under the bar (the old 8dp top breath is gone), so no strip survives the bar hiding; `screens/home_screen.dart` keeps the hero as the first sliver with no gap above it.
+- A soft gradient scrim (`_StatusBarScrim`) fades in behind the status bar while the bar is hidden, so the clock/battery stay legible over cards and artwork; it is a gradient, not a shadow line, and follows the theme's ink direction.
+- The bar is scroll-driven: `_reveal` (an `AnimationController` in `widgets/page_scaffold.dart`) follows the finger - one bar height of upward travel brings it fully back - and settles to 0/1 over 150ms when the scroll ends, so the reveal is gradual instead of a fixed-duration pop. A programmatic jump to the top (re-tap the tab, "jump to today") also brings the bar back.
+
 ## 2026-11-27 - 0.9.16+46
 
 ### Moon Phases revamp: sky timings, distance, names and alerts

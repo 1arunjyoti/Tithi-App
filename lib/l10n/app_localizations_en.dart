@@ -920,7 +920,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get festivalFilterTitle => 'Filter festivals';
 
   @override
-  String get festivalFilterSubtitle => 'Narrow the list by category and region';
+  String get festivalFilterSubtitle =>
+      'Narrow the list by year, category and region';
 
   @override
   String get festivalFilterRegion => 'Region';
@@ -1293,6 +1294,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get selectYear => 'Select year';
+
+  @override
+  String get year => 'Year';
 
   @override
   String bengaliEraYear(int year) {

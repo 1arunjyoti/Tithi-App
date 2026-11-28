@@ -920,7 +920,7 @@ class AppLocalizationsSa extends AppLocalizations {
   String get festivalFilterTitle => 'उत्सवचयनम्';
 
   @override
-  String get festivalFilterSubtitle => 'वर्ग-क्षेत्राभ्यां सूचीं सङ्कोचयत';
+  String get festivalFilterSubtitle => 'वर्ष-वर्ग-क्षेत्रैः सूचीं सङ्कोचयत';
 
   @override
   String get festivalFilterRegion => 'क्षेत्रम्';
@@ -1303,6 +1303,9 @@ class AppLocalizationsSa extends AppLocalizations {
 
   @override
   String get selectYear => 'वर्षं चिनुतु';
+
+  @override
+  String get year => 'वर्षम्';
 
   @override
   String bengaliEraYear(int year) {

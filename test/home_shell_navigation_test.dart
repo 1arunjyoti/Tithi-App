@@ -221,6 +221,20 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('the Today list sits flush under the bar, no blank strip', (
+      tester,
+    ) async {
+      await pumpShell(tester);
+
+      // The list must start at the bar's bottom edge. Any extra top gap (the
+      // old 8dp breath) survives the bar hiding and reads as a blank strip
+      // above the first card.
+      expect(
+        tester.getRect(find.byType(CustomScrollView)).top,
+        tester.getRect(find.byType(AppBar)).bottom,
+      );
+    });
+
     testWidgets('"View all N festivals" switches to the Festivals tab', (
       tester,
     ) async {

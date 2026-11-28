@@ -1785,7 +1785,7 @@ abstract class AppLocalizations {
   /// Subtitle of the festival filter sheet
   ///
   /// In en, this message translates to:
-  /// **'Narrow the list by category and region'**
+  /// **'Narrow the list by year, category and region'**
   String get festivalFilterSubtitle;
 
   /// Section header for the region filter options
@@ -2393,6 +2393,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select year'**
   String get selectYear;
+
+  /// Section label for the year selector in the festival filter sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get year;
 
   /// Bengali year with its era name in the year selector
   ///

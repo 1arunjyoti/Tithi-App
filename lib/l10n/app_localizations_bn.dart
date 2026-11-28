@@ -922,7 +922,7 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get festivalFilterSubtitle =>
-      'বিভাগ ও অঞ্চল অনুযায়ী তালিকা সীমিত করুন';
+      'বছর, বিভাগ ও অঞ্চল অনুযায়ী তালিকা সীমিত করুন';
 
   @override
   String get festivalFilterRegion => 'অঞ্চল';
@@ -1302,6 +1302,9 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get selectYear => 'বছর নির্বাচন করুন';
+
+  @override
+  String get year => 'বছর';
 
   @override
   String bengaliEraYear(int year) {
