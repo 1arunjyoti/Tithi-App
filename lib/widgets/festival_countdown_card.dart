@@ -1,5 +1,5 @@
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
@@ -12,7 +12,6 @@ import '../theme/app_theme.dart';
 import '../theme/app_metrics.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_typography.dart';
-import 'app_buttons.dart';
 import '../utils/tithi_localization.dart';
 import '../features/sheets/sheet_launcher.dart';
 import 'app_card.dart';
@@ -75,6 +74,7 @@ class FestivalCountdownCard extends ConsumerWidget {
                       leadingInset:
                           FestivalCountdownTile.textColumnInset +
                           AppTheme.homeCardRowInset,
+                      trailingInset: AppTheme.homeCardRowInset,
                     ),
                   FestivalCountdownTile(
                     target: targets[i],
@@ -107,6 +107,10 @@ class FestivalCountdownTile extends ConsumerWidget {
 
   final FestivalCountdownTarget target;
   final bool isPinnedToHome;
+
+  /// Standalone countdown screen: pin/delete are swipe actions on the card
+  /// (right-to-left pins, left-to-right deletes) instead of trailing
+  /// buttons. The home embedded rows leave this false and keep the chevron.
   final bool showActions;
 
   /// Whether to show the "<title> Countdown" eyebrow. The home base card
@@ -115,20 +119,17 @@ class FestivalCountdownTile extends ConsumerWidget {
   final bool showTitle;
 
   /// Horizontal padding inside an embedded row's tappable surface, between
-  /// its press highlight edge and the day badge. The home base card passes
-  /// [AppTheme.homeCardRowInset] so the badge and chevron never sit on the
+  /// its press highlight edge and the content. The home base card passes
+  /// [AppTheme.homeCardRowInset] so the title and chevron never sit on the
   /// highlight edge; standalone tiles keep their own 16dp card padding.
   final double? horizontalPadding;
   final VoidCallback? onToggleHome;
   final VoidCallback? onRemove;
 
-  /// Leading day-count badge size and the gap after it.
-  static const double badgeSize = 76;
-  static const double badgeGap = 14;
-
-  /// Distance from the row's leading edge to the text column. The home card's
-  /// inter-row divider starts here so it never cuts under the day badge.
-  static const double textColumnInset = badgeSize + badgeGap;
+  /// Distance from the row's leading edge to the text column. The title now
+  /// leads the row (the day count is a trailing pill), so the home card's
+  /// inter-row divider starts at the row's leading edge.
+  static const double textColumnInset = 0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -136,6 +137,8 @@ class FestivalCountdownTile extends ConsumerWidget {
     // Festival-gold accent shared with the Festivals & Events rows and the
     // calendar's festival marks — NOT scheme primary (purple in Krishna).
     final accent = AppTheme.festivalAccent(context);
+    // Small text (eyebrow, date line, pill) uses the AA-safe text depth.
+    final accentText = AppTheme.festivalAccentText(context);
     // Embedded rows (home base card) sit flush on the card surface like the
     // festival rows; the standalone countdown screen keeps the glass card.
     final embedded = !showTitle;
@@ -150,124 +153,136 @@ class FestivalCountdownTile extends ConsumerWidget {
       gregorianPattern: 'MMM d',
     );
 
-    final row = Row(
+    final titleBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: badgeSize,
-          height: badgeSize,
-          decoration: BoxDecoration(
-            // The old status pill's job lives here now: the block
-            // fills gold when the festival is today so the
-            // "happening now" row still stands out.
-            color: target.isToday
-                ? accent
-                : AppTheme.festivalTileBackground(context),
-            borderRadius: BorderRadius.circular(AppRadius.round),
+        if (showTitle) ...[
+          Text(
+            l10n?.festivalCountdownTitle(target.title) ??
+                '${target.title} Countdown',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: context.textTheme.labelMedium?.copyWith(
+              color: accentText,
+              fontWeight: AppTypography.bold,
+            ),
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                target.isToday
-                    ? (l10n?.zeroDays ?? '0')
-                    : formatLocalizedNumber(target.daysRemaining, locale),
-                style: context.textTheme.headlineSmall?.copyWith(
-                  color: target.isToday
-                      ? AppTheme.onFestivalAccent(context)
-                      : accent,
-                  fontWeight: AppTypography.bold,
-                  height: 1,
-                ),
-              ),
-              Text(
-                target.isToday
-                    ? (l10n?.today ?? 'Today')
-                    : target.daysRemaining == 1
-                    ? (l10n?.day ?? 'day')
-                    : (l10n?.days ?? 'days'),
-                style: context.textTheme.labelSmall?.copyWith(
-                  color: target.isToday
-                      ? AppTheme.onFestivalAccent(context)
-                      : accent,
-                  fontWeight: AppTypography.bold,
-                ),
-              ),
-            ],
+          const SizedBox(height: AppSpacing.s4),
+        ],
+        Text(
+          festivalDisplayName(
+            festival: target.festival,
+            locale: AppLocalizations.of(context)?.localeName ?? 'en',
+          ),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: context.textTheme.titleMedium?.copyWith(
+            color: colors.onSurface,
+            fontWeight: AppTypography.bold,
           ),
         ),
-        const SizedBox(width: FestivalCountdownTile.badgeGap),
+      ],
+    );
+
+    // Same voice as the event rows' date line (FestivalRowTile gold line):
+    // the date is data, not dim chrome.
+    final dateRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.calendar_today_rounded,
+          size: AppIconSize.inline,
+          color: accent,
+        ),
+        const SizedBox(width: AppSpacing.s6),
+        Flexible(
+          child: Text(
+            dateLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.textTheme.bodySmall?.copyWith(
+              color: accentText,
+              fontWeight: AppTypography.semibold,
+            ),
+          ),
+        ),
+      ],
+    );
+
+    // Day-count pill at the right edge (tabular "300 days"): tinted accent
+    // fill with bold accent text at label size — clear without shouting
+    // over the title, and spelled out in full ("days", not an abbreviated
+    // "300d"). Screen readers get the full "N days to go" wording.
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s10,
+        vertical: AppSpacing.s6,
+      ),
+      decoration: BoxDecoration(
+        // 6% tint: at 12% the deep-vermilion text on its own tint fell to
+        // ~4.2:1; 6% keeps it above the AA 4.5:1 floor in light.
+        color: accent.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Semantics(
+        label:
+            l10n?.daysRemaining(
+              formatLocalizedNumber(target.daysRemaining, locale),
+            ) ??
+            '${target.daysRemaining} days to go',
+        child: ExcludeSemantics(
+          child: Text(
+            '${formatLocalizedNumber(target.daysRemaining, locale)} '
+            '${target.daysRemaining == 1 ? (l10n?.day ?? 'day') : (l10n?.days ?? 'days')}',
+            style: context.textTheme.labelLarge?.copyWith(
+              color: accentText,
+              fontWeight: AppTypography.bold,
+              fontFeatures: AppTypography.tabularFigures,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // One layout for both hosts: title/date lead, day-count pill trails.
+    // Embedded rows add the chevron; standalone rows end at the pill and
+    // carry pin/delete as swipe actions instead of buttons (below).
+    final content = Row(
+      children: [
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (showTitle) ...[
-                Text(
-                  l10n?.festivalCountdownTitle(target.title) ??
-                      '${target.title} Countdown',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.textTheme.labelMedium?.copyWith(
-                    color: accent,
-                    fontWeight: AppTypography.bold,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.s4),
-              ],
-              Text(
-                festivalDisplayName(
-                  festival: target.festival,
-                  locale: AppLocalizations.of(context)?.localeName ?? 'en',
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: context.textTheme.titleMedium?.copyWith(
-                  color: colors.onSurface,
-                  fontWeight: AppTypography.bold,
-                ),
-              ),
+              titleBlock,
               const SizedBox(height: AppSpacing.s8),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.calendar_today_rounded,
-                    size: AppIconSize.inline,
-                    // Same voice as the event rows' date line
-                    // (FestivalRowTile gold line): the date is data,
-                    // not dim chrome.
-                    color: accent,
-                  ),
-                  const SizedBox(width: AppSpacing.s6),
-                  Flexible(
-                    child: Text(
-                      dateLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.textTheme.bodySmall?.copyWith(
-                        color: accent,
-                        fontWeight: AppTypography.semibold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              dateRow,
             ],
           ),
         ),
         const SizedBox(width: AppSpacing.s8),
-        if (showActions)
-          _CountdownActions(
-            isPinnedToHome: isPinnedToHome,
-            onToggleHome: onToggleHome,
-            onRemove: onRemove,
-          )
-        else
+        // Pinned indicator (standalone only — embedded home rows are all
+        // pinned by construction): a filled home glyph beside the pill,
+        // so pinned cards stay findable in a long chronological list.
+        // Unpinned shows nothing; swiping reveals the outline glyph.
+        if (showActions && isPinnedToHome) ...[
+          Icon(
+            Icons.home_rounded,
+            size: AppIconSize.inline,
+            color: accent,
+          ),
+          const SizedBox(width: AppSpacing.s8),
+        ],
+        pill,
+        if (!showActions) ...[
+          const SizedBox(width: AppSpacing.s8),
           Icon(
             Icons.chevron_right_rounded,
             color: colors.onSurface.withValues(
               alpha: AppTheme.contrastAlpha(context, 0.42),
             ),
           ),
+        ],
       ],
     );
 
@@ -291,7 +306,7 @@ class FestivalCountdownTile extends ConsumerWidget {
                 horizontal: horizontalPadding ?? 0,
                 vertical: AppSpacing.s12,
               ),
-              child: row,
+              child: content,
             ),
           ),
         ),
@@ -300,10 +315,49 @@ class FestivalCountdownTile extends ConsumerWidget {
 
     // Standalone tile: the page card owns the surface, radius, ripple and
     // haptic, so the countdown screen cannot drift from the other pages.
+    // Pin/delete are swipe actions on the card itself (right-to-left pins
+    // or unpins, left-to-right deletes) instead of buttons competing with
+    // the pill for the row, via [_SwipeActions] rather than Dismissible:
+    // Dismissible slice-clips its background to a rectangle, which pokes
+    // square corners past the moving card's rounded corner mid-swipe.
+    // The same two actions are exposed as custom semantics actions so
+    // swipe-less input keeps them.
+    final scheme = colors;
     return RepaintBoundary(
-      child: AppCard(
-        onTap: () => _showFestivalDetail(context, target.festival, target.date),
-        child: row,
+      child: Semantics(
+        customSemanticsActions: {
+          CustomSemanticsAction(
+            label: isPinnedToHome
+                ? (l10n?.removeFromHomeScreen ?? 'Remove from home screen')
+                : (l10n?.homeWidgetCanPin ?? 'Pin to home screen'),
+          ): () => onToggleHome?.call(),
+          CustomSemanticsAction(
+            label: l10n?.removeCountdown ?? 'Remove countdown',
+          ): () => onRemove?.call(),
+        },
+        child: _SwipeActions(
+          onPin: onToggleHome,
+          onDelete: onRemove,
+          pinBackground: _SwipeActionBackground(
+            alignment: Alignment.centerRight,
+            color: accent,
+            iconColor: AppTheme.onFestivalAccent(context),
+            icon: isPinnedToHome
+                ? Icons.home_rounded
+                : Icons.home_outlined,
+          ),
+          deleteBackground: _SwipeActionBackground(
+            alignment: Alignment.centerLeft,
+            color: scheme.error,
+            iconColor: scheme.onError,
+            icon: Icons.delete_outline_rounded,
+          ),
+          child: AppCard(
+            onTap: () =>
+                _showFestivalDetail(context, target.festival, target.date),
+            child: content,
+          ),
+        ),
       ),
     );
   }
@@ -317,45 +371,162 @@ class FestivalCountdownTile extends ConsumerWidget {
   }
 }
 
-class _CountdownActions extends StatelessWidget {
-  const _CountdownActions({
-    required this.isPinnedToHome,
-    this.onToggleHome,
-    this.onRemove,
+/// Coloured reveal behind a swiping standalone tile: edge-aligned icon on
+/// the action colour, radius matched to the card it hides behind.
+class _SwipeActionBackground extends StatelessWidget {
+  const _SwipeActionBackground({
+    required this.alignment,
+    required this.color,
+    required this.iconColor,
+    required this.icon,
   });
 
-  final bool isPinnedToHome;
-  final VoidCallback? onToggleHome;
-  final VoidCallback? onRemove;
+  final Alignment alignment;
+  final Color color;
+  final Color iconColor;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        M3ETooltip(
-          message:
-              AppLocalizations.of(context)?.removeFromHomeScreen ??
-              'Remove from home screen',
-          child: AppIconButton(
-            haptic: false, // the callback already buzzes
-            onPressed: onToggleHome,
-            icon: Icon(
-              isPinnedToHome ? Icons.home_rounded : Icons.home_outlined,
-            ),
+    return Container(
+      alignment: alignment,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+      ),
+      child: Icon(icon, color: iconColor),
+    );
+  }
+}
+
+/// Swipe wrapper for the standalone tile: drags the card horizontally over
+/// a full-size rounded reveal background, so the exposed region's boundary
+/// follows the moving card's own rounded corner (a `Dismissible` slice
+/// clip instead cuts square corners past it). Release past a quarter of
+/// the card width (or on a fast fling) fires the action for that side and
+/// snaps back; short drags just snap back. Vertical list scrolling still
+/// wins diagonal drags via the gesture arena, as with `Dismissible`.
+class _SwipeActions extends StatefulWidget {
+  const _SwipeActions({
+    required this.onPin,
+    required this.onDelete,
+    required this.pinBackground,
+    required this.deleteBackground,
+    required this.child,
+  });
+
+  /// Right-to-left swipe (pin/unpin toggle).
+  final VoidCallback? onPin;
+
+  /// Left-to-right swipe (delete).
+  final VoidCallback? onDelete;
+
+  /// Reveal shown while swiping right-to-left.
+  final Widget pinBackground;
+
+  /// Reveal shown while swiping left-to-right.
+  final Widget deleteBackground;
+
+  final Widget child;
+
+  @override
+  State<_SwipeActions> createState() => _SwipeActionsState();
+}
+
+class _SwipeActionsState extends State<_SwipeActions>
+    with SingleTickerProviderStateMixin {
+  /// Fraction of card width a released drag must cross to activate.
+  static const double _activateFraction = 0.25;
+
+  /// Fling velocity (dp/s) that activates regardless of distance.
+  static const double _flingVelocity = 600;
+
+  double _offset = 0;
+  double _snapFrom = 0;
+  bool _dragging = false;
+
+  late final AnimationController _snap = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+  )..addListener(() => setState(() {}));
+
+  @override
+  void dispose() {
+    _snap.dispose();
+    super.dispose();
+  }
+
+  double get _effectiveOffset =>
+      _dragging ? _offset : _snapFrom * (1 - _snap.value);
+
+  void _onDragStart(double width) {
+    _dragging = true;
+    _offset = 0;
+    _snap.stop();
+  }
+
+  void _onDragEnd(double width) {
+    final velocity = _lastVelocity;
+    final goRight = _offset > 16 || (_offset.abs() <= 16 && velocity > 0);
+    final activate =
+        _offset.abs() > width * _activateFraction ||
+        velocity.abs() > _flingVelocity;
+    _dragging = false;
+    _snapFrom = _offset;
+    if (activate) {
+      if (goRight) {
+        widget.onDelete?.call();
+      } else {
+        widget.onPin?.call();
+      }
+    }
+    _snap.forward(from: 0);
+  }
+
+  double _lastVelocity = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragStart: (_) => _onDragStart(width),
+          onHorizontalDragUpdate: (details) {
+            setState(() {
+              _offset = (_offset + details.delta.dx).clamp(
+                -width * 0.5,
+                width * 0.5,
+              );
+            });
+          },
+          onHorizontalDragEnd: (details) {
+            _lastVelocity = details.primaryVelocity ?? _lastVelocity;
+            _onDragEnd(width);
+          },
+          child: AnimatedBuilder(
+            animation: _snap,
+            child: widget.child,
+            builder: (context, child) {
+              final offset = _effectiveOffset;
+              return Stack(
+                children: [
+                  if (offset > 0)
+                    Positioned.fill(child: widget.deleteBackground)
+                  else if (offset < 0)
+                    Positioned.fill(child: widget.pinBackground),
+                  Transform.translate(
+                    offset: Offset(offset, 0),
+                    child: child,
+                  ),
+                ],
+              );
+            },
           ),
-        ),
-        M3ETooltip(
-          message:
-              AppLocalizations.of(context)?.removeCountdown ??
-              'Remove countdown',
-          child: AppIconButton(
-            haptic: false, // the callback already buzzes
-            onPressed: onRemove,
-            icon: const Icon(Icons.delete_outline_rounded),
-          ),
-        ),
-      ],
+        );
+      },
     );
   }
 }
@@ -365,28 +536,14 @@ class _CountdownLoadingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 108dp tall like the loaded tile (76dp content + 2x16dp card padding).
-    return AppCard(
+    // Title/date lines + trailing pill skeleton, like the loaded tile
+    // (content ~52dp + 2x16dp card padding).
+    return const AppCard(
       child: SizedBox(
-        height: 76,
+        height: 52,
         child: Row(
           children: [
-            Container(
-              width: FestivalCountdownTile.badgeSize,
-              height: FestivalCountdownTile.badgeSize,
-              decoration: BoxDecoration(
-                color: AppTheme.festivalTileBackground(context),
-                borderRadius: BorderRadius.circular(AppRadius.round),
-              ),
-              child: Center(
-                child: InlineSpinner(
-                  size: AppIconSize.large,
-                  color: AppTheme.festivalAccent(context),
-                ),
-              ),
-            ),
-            const SizedBox(width: FestivalCountdownTile.badgeGap),
-            const Expanded(
+            Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -401,6 +558,8 @@ class _CountdownLoadingCard extends StatelessWidget {
                 ],
               ),
             ),
+            SizedBox(width: AppSpacing.s12),
+            SkeletonBox(width: 76, height: 32, radius: AppRadius.pill),
           ],
         ),
       ),

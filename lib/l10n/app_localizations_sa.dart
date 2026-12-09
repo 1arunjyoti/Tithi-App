@@ -866,6 +866,10 @@ class AppLocalizationsSa extends AppLocalizations {
   }
 
   @override
+  String get countdownSwipeHint =>
+      'पिनाय वामतः स्वाइप् कुरुत, अपसारणाय दक्षिणतः स्वाइप् कुरुत';
+
+  @override
   String get removeFromHomeScreen => 'मुख्यपटलात् अपसारयतु';
 
   @override
@@ -2150,23 +2154,6 @@ class AppLocalizationsSa extends AppLocalizations {
 
   @override
   String get moonViewingEvening => 'सूर्यास्तात् परम्';
-
-  @override
-  String get moonDistance => 'चन्द्रस्य दूरम्';
-
-  @override
-  String moonDistanceKm(String distance) {
-    return 'पृथिव्याः $distance किमि';
-  }
-
-  @override
-  String get supermoon => 'महाचन्द्रः';
-
-  @override
-  String get micromoon => 'लघुचन्द्रः';
-
-  @override
-  String get averageDistance => 'मध्यमदूरम्';
 
   @override
   String get nextEclipse => 'अग्रिमग्रहणम्';

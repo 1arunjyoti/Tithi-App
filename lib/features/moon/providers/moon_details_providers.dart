@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/format/date_only.dart';
 import '../../../providers/panchang_provider.dart';
-import '../../../services/moon_distance_service.dart';
 import '../../../services/moon_events_service.dart';
 import '../../../services/solar_events_service.dart';
 import '../domain/moon_viewing.dart';
@@ -129,15 +128,4 @@ final moonViewingWindowProvider =
       }
     });
 
-final moonDistanceServiceProvider = Provider<MoonDistanceService>(
-  (ref) => MoonDistanceService(),
-);
 
-/// Geocentric Moon distance at local noon on [date] (null when FFI is absent).
-final moonDistanceInfoProvider =
-    FutureProvider.family<MoonDistanceInfo?, DateTime>((ref, date) async {
-      await ref.watch(panchangInitProvider.future);
-      return ref
-          .watch(moonDistanceServiceProvider)
-          .distanceAt(DateTime(date.year, date.month, date.day, 12));
-    });

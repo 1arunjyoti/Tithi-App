@@ -155,27 +155,25 @@ void main() {
     );
   }
 
-  testWidgets('today block carries Today, no pill row', (tester) async {
+  testWidgets('today pill reads 0 days, no pill row', (tester) async {
     await pumpTile(tester, countdownTarget(0));
 
-    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('0 days'), findsOneWidget);
     expect(find.textContaining('days to go'), findsNothing);
     expect(find.text('Holi'), findsOneWidget);
   });
 
-  testWidgets('tomorrow block reads singular day', (tester) async {
+  testWidgets('tomorrow pill reads singular day', (tester) async {
     await pumpTile(tester, countdownTarget(1));
 
-    expect(find.text('1'), findsOneWidget);
-    expect(find.text('day'), findsOneWidget);
+    expect(find.text('1 day'), findsOneWidget);
     expect(find.textContaining('days to go'), findsNothing);
   });
 
-  testWidgets('later block reads plural days', (tester) async {
+  testWidgets('later pill reads plural days', (tester) async {
     await pumpTile(tester, countdownTarget(5));
 
-    expect(find.text('5'), findsOneWidget);
-    expect(find.text('days'), findsOneWidget);
+    expect(find.text('5 days'), findsOneWidget);
     expect(find.textContaining('days to go'), findsNothing);
   });
 
@@ -202,42 +200,48 @@ void main() {
   Future<void> expectTodayBlockLegible(
     WidgetTester tester, {
     ThemeData? theme,
+    required double minRatio,
   }) async {
     await pumpTile(tester, countdownTarget(0), theme: theme);
-    final context = tester.element(find.text('Today'));
+    final context = tester.element(find.text('0 days'));
 
-    // Block is filled with the accent (not the soft tile tint).
+    // Pill is a tinted accent wash with accent-text ink at AA-safe depth.
     final accent = AppTheme.festivalAccent(context);
-    final soft = AppTheme.festivalTileBackground(context);
-    final block = tester
-        .elementList(find.byType(Container))
-        .map((e) => e.widget as Container)
-        .map((w) => w.decoration)
-        .whereType<BoxDecoration>()
-        .firstWhere((d) => d.color == accent || d.color == soft);
-    expect(block.color, equals(accent));
+    final accentText = AppTheme.festivalAccentText(context);
+    final pill = tester
+        .widget<Container>(
+          find
+              .ancestor(
+                of: find.text('0 days'),
+                matching: find.byType(Container),
+              )
+              .first,
+        )
+        .decoration! as BoxDecoration;
+    expect(pill.color, equals(accent.withValues(alpha: 0.06)));
 
-    // Ink is the on-accent color (not the accent itself).
-    final onAccent = AppTheme.onFestivalAccent(context);
-    for (final label in ['0', 'Today']) {
-      final text = tester.widget<Text>(find.text(label));
-      expect(text.style?.color, equals(onAccent));
-    }
+    final text = tester.widget<Text>(find.text('0 days'));
+    expect(text.style?.color, equals(accentText));
 
-    // Large-text contrast floor (WCAG AA 3:1): the big count is large bold
-    // type; the pairing is the same fill + ink the old pill used.
-    expect(contrastRatio(accent, onAccent), greaterThanOrEqualTo(3.0));
+    // Contrast of the ink against the tint composited over the scaffold.
+    final scaffold = Theme.of(context).scaffoldBackgroundColor;
+    final effectiveBg = Color.alphaBlend(pill.color!, scaffold);
+    expect(
+      contrastRatio(accentText, effectiveBg),
+      greaterThanOrEqualTo(minRatio),
+    );
   }
 
-  testWidgets('today block stays legible on gold fill (light)', (
-    tester,
-  ) async {
-    await expectTodayBlockLegible(tester);
+  testWidgets('today pill stays legible on tint (light)', (tester) async {
+    // WCAG AA small-text floor: deep vermilion on its tint over white.
+    await expectTodayBlockLegible(tester, minRatio: 4.5);
   });
 
-  testWidgets('today block stays legible on gold fill (dark)', (
-    tester,
-  ) async {
-    await expectTodayBlockLegible(tester, theme: ThemeData.dark());
+  testWidgets('today pill stays legible on tint (dark)', (tester) async {
+    await expectTodayBlockLegible(
+      tester,
+      theme: ThemeData.dark(),
+      minRatio: 3.0,
+    );
   });
 }

@@ -42,6 +42,7 @@ void main() {
     AppCalendarSystem primary = AppCalendarSystem.gregorian,
     AppCalendarSystem secondary = AppCalendarSystem.hindu,
     bool isToday = true,
+    double? liveRawTithi,
   }) {
     return heroContentData(
       panchang: panchang,
@@ -52,6 +53,7 @@ void main() {
       bengali: null,
       useBengaliScript: false,
       isToday: isToday,
+      liveRawTithi: liveRawTithi,
     );
   }
 
@@ -307,5 +309,37 @@ void main() {
       expect(c.title, contains(l10n.tithiSaptami));
       expect(c.subLabel, contains(l10n.waxing));
     });
+
+    test(
+      'live raw tithi overrides the frozen sunrise fraction (Dec 9 wrap)',
+      () {
+        // Arrange: Dec 9 2026 sunrise fell inside Amavasya (raw 30.99, ending
+        // 06:21); the live label already flipped to Shukla Pratipada, but
+        // rawTithi stays pinned at the sunrise value by design.
+        final base = PanchangData.fromRawTithi(
+          date: DateTime(2026, 12, 9),
+          rawTithi: 30.99,
+          masa: 'Margashirsha',
+          allFestivals: [],
+          sunrise: DateTime(2026, 12, 9, 6, 15),
+          tithiTransitionTime: DateTime(2026, 12, 9, 6, 21),
+          transitionTithiIndex: 1,
+        );
+        final flipped = base.withLiveLabel(DateTime(2026, 12, 9, 18));
+
+        // Act: evening of Dec 9 the true fractional tithi is ~1.8 (waxing).
+        final live = content(flipped, liveRawTithi: 1.8);
+        final frozen = content(flipped);
+
+        // Assert: live input drives the disc and the waxing word; without
+        // it the udaya fraction stays frozen at sunrise (the old bug).
+        expect(flipped.tithiName, equals('Pratipada'));
+        expect(live.illumination, closeTo((1.8 - 1) / 15, 1e-9));
+        expect(live.illuminationPct, equals('5.3'));
+        expect(live.isShukla, isTrue);
+        expect(live.subLabel, contains(l10n.waxing));
+        expect(frozen.illumination, closeTo((31 - 30.99) / 15, 1e-9));
+      },
+    );
   });
 }

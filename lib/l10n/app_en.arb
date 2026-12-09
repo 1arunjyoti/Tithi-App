@@ -1179,6 +1179,10 @@
       "days": {}
     }
   },
+  "countdownSwipeHint": "Swipe left to pin, right to delete",
+  "@countdownSwipeHint": {
+    "description": "Hint under the home-widget card on the countdown screen: swipe gestures for pin/delete"
+  },
   "removeFromHomeScreen": "Remove from home screen",
   "@removeFromHomeScreen": {
     "description": "Tooltip for removing countdown from home screen"
@@ -2557,16 +2561,6 @@
   "@moonViewingMorning": {"description": "Visibility window before sunrise"},
   "moonViewingEvening": "After sunset",
   "@moonViewingEvening": {"description": "Visibility window after sunset"},
-  "moonDistance": "Moon distance",
-  "@moonDistance": {"description": "Heading of the Moon distance card"},
-  "moonDistanceKm": "{distance} km from Earth",
-  "@moonDistanceKm": {"description": "Moon distance in kilometres from Earth", "placeholders": {"distance": {"type": "String", "example": "384400"}}},
-  "supermoon": "Supermoon",
-  "@supermoon": {"description": "Label for a Moon closer than 360000 km"},
-  "micromoon": "Micromoon",
-  "@micromoon": {"description": "Label for a Moon farther than 405000 km"},
-  "averageDistance": "Average distance",
-  "@averageDistance": {"description": "Label for a Moon at ordinary distance"},
   "nextEclipse": "Next eclipse",
   "@nextEclipse": {"description": "Heading of the next eclipse card"},
   "viewEclipseDetails": "View details",

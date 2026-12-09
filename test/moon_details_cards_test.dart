@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tithi/features/eclipse/providers/eclipse_providers.dart';
-import 'package:tithi/features/moon/domain/moon_distance.dart';
 import 'package:tithi/features/moon/domain/moon_viewing.dart';
 import 'package:tithi/features/moon/providers/moon_details_providers.dart';
 import 'package:tithi/features/moon/widgets/moon_insight_cards.dart';
@@ -13,7 +12,6 @@ import 'package:tithi/providers/accessibility_provider.dart';
 import 'package:tithi/features/moon/widgets/moon_timings_card.dart';
 import 'package:tithi/l10n/app_localizations.dart';
 import 'package:tithi/models/eclipse.dart';
-import 'package:tithi/services/moon_distance_service.dart';
 
 /// Accessibility state without Hive (the settings box is closed under
 /// flutter_test).
@@ -23,7 +21,7 @@ class FakeAccessibilityNotifier extends AccessibilityNotifier {
 }
 
 void main() {
-  testWidgets('moon detail cards render sky times, distance and eclipse', (
+  testWidgets('moon detail cards render sky times and eclipse', (
     tester,
   ) async {
     final date = DateTime(2026, 6, 15);
@@ -38,12 +36,6 @@ void main() {
         moonViewingWindowProvider.overrideWith(
           (ref, d) async =>
               MoonViewingWindow(start: rise, end: set, isMorning: false),
-        ),
-        moonDistanceInfoProvider.overrideWith(
-          (ref, d) async => const MoonDistanceInfo(
-            distanceKm: 357000,
-            kind: MoonDistanceKind.supermoon,
-          ),
         ),
         upcomingEclipsesProvider.overrideWith(
           (ref) async => [
@@ -74,7 +66,6 @@ void main() {
               child: Column(
                 children: [
                   MoonTimingsCard(date: date),
-                  MoonDistanceCard(date: date),
                   const MoonEclipseCard(),
                 ],
               ),
@@ -88,9 +79,6 @@ void main() {
     expect(find.text('Best viewing time'), findsOneWidget);
     expect(find.text('Moonrise'), findsOneWidget);
     expect(find.text('Moonset'), findsOneWidget);
-    expect(find.text('Moon distance'), findsOneWidget);
-    expect(find.textContaining('km from Earth'), findsWidgets);
-    expect(find.text('Supermoon'), findsOneWidget);
     expect(find.text('Next eclipse'), findsOneWidget);
     expect(find.text('Visible from your location'), findsOneWidget);
   });

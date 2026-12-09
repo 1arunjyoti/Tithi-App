@@ -185,8 +185,18 @@ class AppTheme {
   static const Color calendarSelectedInkDark = Color(0xFF1A1200);
   static const Color calendarTodayInkKrishna = Color(0xFFC9B5FF);
   static const Color calendarDotShukla = shuklaAccent;
-  static const Color calendarDotKrishna = Color(0xFF4CC9F0);
+  static const Color calendarDotKrishna = krishnaMoonCyan;
   static const Color calendarDotDark = Color(0xFFFFA000);
+
+  // Krishna "Editorial Celestial" palette: calmer midnight-indigo surfaces
+  // replacing the saturated synthwave violet, luminous amethyst primary
+  // (promoted from the old #7B2CBF, ~1.5:1 on dark), and softened lunar
+  // accents (moonstone cyan / lunar champagne instead of neon cyan).
+  static const Color krishnaBackground = Color(0xFF0C0B18);
+  static const Color krishnaSurface = Color(0xFF16142A);
+  static const Color krishnaSurfaceHairline = Color(0xFF2A264A);
+  static const Color krishnaMoonCyan = Color(0xFF67D4E8);
+  static const Color krishnaMoonChampagne = Color(0xFFE6D5B8);
 
   static bool _isKrishnaTheme(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark &&
@@ -243,7 +253,9 @@ class AppTheme {
     if (highContrastOf(context)) {
       return Theme.of(context).colorScheme.onSurface;
     }
-    if (!isDark) return shuklaAccent;
+    // Small calendar numerals are text: deep vermilion in light (AA),
+    // while the ring/fills around them keep the brighter accent.
+    if (!isDark) return shuklaAccentDeep;
     if (isPureDarkTheme(context)) return moonDiscLightB;
     return calendarTodayInkKrishna;
   }
@@ -257,6 +269,9 @@ class AppTheme {
       return Theme.of(context).colorScheme.primary;
     }
     if (Theme.of(context).brightness != Brightness.dark) return shuklaAccent;
+    // PureDark: luminous gold matching the selection gradient, not the
+    // muddy warning container the generic dark fallback used to return.
+    if (isPureDarkTheme(context)) return moonDiscLightB;
     return warningDarkContainer;
   }
 
@@ -291,6 +306,20 @@ class AppTheme {
     }
     if (isPureDarkTheme(context)) return moonDiscLightB;
     return festivalAccentKrishna;
+  }
+
+  /// [festivalAccent] at text-safe depth. In light, small text uses deep
+  /// vermilion (#C2410C, ~5.15:1 on white — WCAG AA for small text) while
+  /// fills, icons, dots and large display keep the brighter [shuklaAccent]
+  /// (~3.95:1, fine at 3:1 for graphics/large type). Dark themes already
+  /// pass at small sizes (Krishna purple ~5.5:1, PureDark gold higher), so
+  /// they — and High Contrast — return [festivalAccent] unchanged.
+  static Color festivalAccentText(BuildContext context) {
+    if (highContrastOf(context)) return festivalAccent(context);
+    if (Theme.of(context).brightness != Brightness.dark) {
+      return shuklaAccentDeep;
+    }
+    return festivalAccent(context);
   }
 
   /// Soft tile behind the festival glyph: a neutral grey chip on the crisp
@@ -381,24 +410,42 @@ class AppTheme {
     return Colors.white;
   }
 
+  /// Hue for the floating nav pill's selected state, per palette: bold deep
+  /// vermilion (#C2410C, [shuklaAccentDeep]) in light, luminous gold
+  /// (#FFB74D, [moonDiscLightB]) in PureDark, and luminous amethyst
+  /// ([festivalAccentKrishna]) in Krishna — gold on Krishna's indigo read
+  /// as muddy brown and ignored the theme entirely.
+  static Color _navPillAccent(BuildContext context) {
+    if (highContrastOf(context)) return festivalAccent(context);
+    if (Theme.of(context).brightness != Brightness.dark) {
+      return shuklaAccentDeep;
+    }
+    return isPureDarkTheme(context)
+        ? moonDiscLightB
+        : festivalAccentKrishna;
+  }
+
   /// Selected-state fill for controls that sit on a surface (the floating nav
-  /// pill, segmented choices): the accent as a wash, so "selected" reads as a
+  /// pill): the nav accent as a crisp, subtle wash, so "selected" reads as a
   /// tint instead of a block of saturated colour competing with the content.
+  /// The default 12% is deliberate — the festival accent at 18% read as a
+  /// heavy peach (light) / brown (dark) block over the capsule film.
   ///
   /// High Contrast keeps the solid accent: there the tint is the thing that
   /// would fail, so the pairing falls back to accent + [onFestivalAccent].
-  static Color accentTint(BuildContext context, {double alpha = 0.18}) {
-    final accent = festivalAccent(context);
+  static Color accentTint(BuildContext context, {double alpha = 0.12}) {
+    final accent = _navPillAccent(context);
     return highContrastOf(context) ? accent : accent.withValues(alpha: alpha);
   }
 
-  /// Ink for content drawn on [accentTint]: the accent itself, because the
-  /// fill is only a wash. On the solid High Contrast fill it pairs like any
-  /// other filled accent surface.
+  /// Ink for content drawn on [accentTint]: the nav accent itself (deep
+  /// vermilion / luminous gold, see [_navPillAccent]), because the fill is
+  /// only a wash. On the solid High Contrast fill it pairs like any other
+  /// filled accent surface.
   static Color onAccentTint(BuildContext context) {
     return highContrastOf(context)
         ? onFestivalAccent(context)
-        : festivalAccent(context);
+        : _navPillAccent(context);
   }
 
   /// Weekend column striping tint.
@@ -425,25 +472,27 @@ class AppTheme {
   // Both resolve dark themes through the same code paths (Krishna purple /
   // PureDark flat), so only the light branch differs.
   // ---------------------------------------------------------------------------
-  static const Color heroHomeShukla1 = Color(0xFFFFF3E0); // orange.shade50
-  static const Color heroHomeShukla2 = Color(0xFFFFE0B2); // orange.shade100
-  static const Color heroHomeInkShukla = Color(0xFF4E342E); // brown.shade800
-  static const Color heroHomeAccentShukla = Color(0xFFBF360C); // burnt orange
+  static const Color heroHomeShukla1 = Color(0xFFFFF7EE); // sunlit tint
+  static const Color heroHomeShukla2 = Color(0xFFFFEBDC); // sunlit tint
+  static const Color heroHomeInkShukla = Color(0xFF1C1917); // warm charcoal
+  // Deep vermilion alias: the home hero accent is the shared Shukla accent,
+  // not a separate burnt-orange hue above it.
+  static const Color heroHomeAccentShukla = shuklaAccentDeep;
 
   // Shukla hero is a crisp white card on the cool-neutral page: charcoal ink
   // and the vermilion accent are the only colour, so the hero no longer reads
   // as another cream-on-cream layer. Krishna and PureDark keep their gradients.
   static const Color heroShukla1 = shuklaSurface;
   static const Color heroShukla2 = shuklaSurface;
-  static const Color heroKrishna1 = Color(0xFF2D1B4E); // muted dark plum
-  static const Color heroKrishna2 = Color(0xFF1F123E); // deeper plum
+  static const Color heroKrishna1 = Color(0xFF1E1A3D); // midnight indigo
+  static const Color heroKrishna2 = Color(0xFF141126); // deeper indigo
   static const Color heroDark1 = Color(0xFF1E1E1E);
   static const Color heroDark2 = Color(0xFF050505);
   static const Color heroInk = Colors.white;
   static const Color heroInkShukla = shuklaInk;
   static const Color heroAccentShukla = shuklaAccent;
   static const Color heroMoonFillShukla = Color(0xFFFFE082); // moonLit
-  static const Color heroMoonFillKrishna = Color(0xFF4CC9F0); // tertiary neon
+  static const Color heroMoonFillKrishna = krishnaMoonChampagne;
   static const Color heroMoonFillDark = Color(0xFFFFE082); // moonLit
 
   static bool isPureDarkTheme(BuildContext context) =>
@@ -483,8 +532,8 @@ class AppTheme {
     if (isPureDarkTheme(context)) {
       return const Color(0xFFFFA000).withValues(alpha: 0.25);
     }
-    // Muted plum glow — softer than the old saturated 0.4 halo.
-    return const Color(0xFF7B2CBF).withValues(alpha: 0.22);
+    // Soft amethyst glow — calmer than the old saturated violet halo.
+    return festivalAccentKrishna.withValues(alpha: 0.16);
   }
 
   static Color heroSubtle(BuildContext context) {
@@ -565,11 +614,12 @@ class AppTheme {
   // ---------------------------------------------------------------------------
   // Home-screen hero (warm exception)
   //
-  // The paksha card on the home screen keeps the pre-crisp peach gradient and
-  // brown/burnt-orange ink in light. Everything else - sheet headers, sheet
-  // tiles, chips, calendar glows - uses the crisp [hero*] helpers above. Keep
-  // this block the only warm surface in the light theme; routing a sheet
-  // through it would put brown ink back on white headers.
+  // The paksha card on the home screen keeps a softened warm tint in light,
+  // harmonized into the Shukla family (warm-charcoal ink, deep-vermilion
+  // accent). Everything else - sheet headers, sheet tiles, chips, calendar
+  // glows - uses the crisp [hero*] helpers above. Keep this block the only
+  // warm surface in the light theme; routing a sheet through it would put
+  // the warm tint back on white headers.
   // ---------------------------------------------------------------------------
 
   static List<Color> homeHeroGradient(BuildContext context) {
@@ -579,8 +629,8 @@ class AppTheme {
     return heroGradient(context);
   }
 
-  /// Copy color on the home hero: warm brown on the peach Shukla card, white
-  /// on the dark Krishna / PureDark cards.
+  /// Copy color on the home hero: warm charcoal on the sunlit Shukla card,
+  /// white on the dark Krishna / PureDark cards.
   static Color homeHeroForeground(BuildContext context) {
     if (Theme.of(context).brightness != Brightness.dark) {
       return heroHomeInkShukla;
@@ -588,8 +638,8 @@ class AppTheme {
     return heroForeground(context);
   }
 
-  /// Accent on the home hero (italic title span, dot, chip highlight): burnt
-  /// orange on the peach Shukla card, moon-fill neon/gold on the dark cards.
+  /// Accent on the home hero (italic title span, dot, chip highlight): deep
+  /// vermilion on the sunlit Shukla card, moon-fill neon/gold on dark cards.
   static Color homeHeroAccent(BuildContext context) {
     if (Theme.of(context).brightness != Brightness.dark) {
       return heroHomeAccentShukla;
@@ -780,8 +830,12 @@ class AppTheme {
 
   /// Shukla Paksha (Waxing Moon) - Crisp Daylight Theme
   static ThemeData _buildShuklaTheme() {
-    // One accent family only: vermilion primary, darker/saffron siblings.
-    const primaryColor = shuklaAccent; // #E84A1B vermilion
+    // One accent family only: deep vermilion primary (#C2410C, AA-meets for
+    // the small text scheme.primary carries all over — section headers, tab
+    // labels, text buttons). The brighter shuklaAccent (#E84A1B) survives
+    // only where 3:1 suffices: festival fills/dots and large display, via
+    // [festivalAccent]. Secondary matches primary by design.
+    const primaryColor = shuklaAccentDeep; // #C2410C deep vermilion
     const secondaryColor = shuklaAccentDeep; // #C2410C
     const tertiaryColor = Color(0xFFFF5A1F); // saffron highlight
     const backgroundColor = shuklaBackground; // cool neutral #F5F5F7
@@ -889,14 +943,16 @@ class AppTheme {
     );
   }
 
-  /// Krishna Paksha (Waning Moon) - Deep Space / Neon Theme
+  /// Krishna Paksha (Waning Moon) - Editorial Celestial Theme
   static ThemeData _buildKrishnaTheme() {
-    // Cyber/Space Palette
-    const primaryColor = Color(0xFF7B2CBF); // Deep Purple
+    // Midnight-indigo palette: luminous amethyst primary (the old deep
+    // purple #7B2CBF sat at ~1.5:1 on dark surfaces), moonstone cyan
+    // tertiary, deep indigo background/surfaces.
+    const primaryColor = festivalAccentKrishna; // luminous amethyst
     const secondaryColor = Color(0xFF9D4EDD); // Brighter Purple
-    const accentColor = Color(0xFF4CC9F0); // Neon Cyan
-    const backgroundColor = Color(0xFF10002B); // Deepest Void
-    const surfaceColor = Color(0xFF240046); // Dark Violet Surface
+    const accentColor = krishnaMoonCyan; // Moonstone Cyan
+    const backgroundColor = krishnaBackground; // Midnight Indigo
+    const surfaceColor = krishnaSurface; // Indigo Surface
 
     final baseTextTheme = AppTypography.uiTextTheme(ThemeData.dark().textTheme);
 
@@ -923,10 +979,14 @@ class AppTheme {
         titleTextStyle: _appBarTitle(Colors.white),
       ),
       cardTheme: CardThemeData(
-        color: surfaceColor.withValues(alpha: 0.6), // Translucent look
+        // Opaque indigo surface defined by its hairline, not translucency.
+        color: surfaceColor,
         elevation: 4,
         shadowColor: Colors.black.withValues(alpha: 0.4),
-        shape: roundedShape,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: const BorderSide(color: krishnaSurfaceHairline),
+        ),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
         backgroundColor: accentColor,
@@ -934,7 +994,7 @@ class AppTheme {
         elevation: 8,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: Color(0xFF240046),
+        backgroundColor: krishnaSurface,
         shape: RoundedRectangleBorder(borderRadius: AppRadius.sheetTop),
       ),
       textTheme: _appTextTheme(
@@ -1081,12 +1141,10 @@ class AppTheme {
         ),
       );
     }
-    // Dark HC: flatten to black, force white text, brighten deep-purple
-    // primary (Krishna #7B2CBF has ~1.5:1 on dark backgrounds).
-    final basePrimary = base.colorScheme.primary;
-    final brightPrimary = basePrimary == const Color(0xFF7B2CBF)
-        ? festivalAccentKrishna
-        : basePrimary;
+    // Dark HC: flatten to black, force white text. Krishna's primary is
+    // already the luminous amethyst (the old deep purple needed this
+    // brightening swap; the promoted primary does not).
+    final brightPrimary = base.colorScheme.primary;
     return base.copyWith(
       scaffoldBackgroundColor: Colors.black,
       colorScheme: base.colorScheme.copyWith(
@@ -1319,7 +1377,13 @@ class AppTheme {
       // white (the old 4% primary wash muddied the capsule).
       color: fill.withValues(alpha: isDark ? 0.66 : 0.68),
       borderRadius: BorderRadius.circular(borderRadius),
-      border: isDark ? null : Border.all(color: shuklaHairline),
+      // Krishna gets its surface hairline so the film's edge stays defined
+      // on the indigo page/cards (PureDark's lift + shadow already do).
+      border: !isDark
+          ? Border.all(color: shuklaHairline)
+          : _isKrishnaTheme(context)
+          ? Border.all(color: krishnaSurfaceHairline)
+          : null,
     );
   }
 
@@ -1499,7 +1563,7 @@ class AppTheme {
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [splashBackgroundDark, Color(0xFF240046), splashBackgroundDark],
+        colors: [krishnaBackground, krishnaSurface, krishnaBackground],
       ),
     );
   }

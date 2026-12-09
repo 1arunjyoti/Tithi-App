@@ -104,11 +104,6 @@ class _QuoteCard extends ConsumerWidget {
       showAll: showAll,
     );
 
-    // Label comes from the loaded verse, not the live offset: during reload
-    // the offset already points at the next day while this stale verse is
-    // still shown, which would flash a wrong label.
-    final dayLabel = quoteDayLabel(wisdom.date, wisdom.dayOffset, l10n);
-
     void jumpToToday() {
       ref.read(quoteShowAllTranslationsProvider.notifier).state = false;
       ref.read(quoteDayOffsetProvider.notifier).state = 0;
@@ -155,7 +150,6 @@ class _QuoteCard extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   QuoteCardHeader(
-                    dayLabel: dayLabel,
                     showTodayReset: offset != 0,
                     onJumpToToday: jumpToToday,
                     onShare: () => showQuoteShareOptions(
@@ -182,11 +176,13 @@ class _QuoteCard extends ConsumerWidget {
 
           // Bottom control bar: browse days + expand toggle.
           Padding(
+            // Bottom 16dp matches the neighbouring home cards' bottom
+            // inset (and the header's effective 16dp top inset).
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.s16,
               AppSpacing.s12,
               AppSpacing.s16,
-              AppSpacing.s12,
+              AppSpacing.s16,
             ),
             child: QuoteControlBar(
               atPastBound: atPastBound,

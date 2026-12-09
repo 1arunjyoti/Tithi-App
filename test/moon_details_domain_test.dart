@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tithi/core/notifications/moon_notification_content.dart';
 import 'package:tithi/features/moon/domain/full_moon_names.dart';
-import 'package:tithi/features/moon/domain/moon_distance.dart';
 import 'package:tithi/features/moon/domain/moon_viewing.dart';
 import 'package:tithi/l10n/app_localizations_en.dart';
 import 'package:tithi/models/eclipse.dart';
@@ -49,15 +48,6 @@ void main() {
       expect(moonPhaseStage(0.5, false), MoonPhaseStage.lastQuarter);
       expect(moonPhaseStage(0.75, false), MoonPhaseStage.waningGibbous);
       expect(moonPhaseStage(0.99, false), MoonPhaseStage.fullMoon);
-    });
-  });
-
-  group('moon distance', () {
-    test('converts AU with the IAU constant and classifies thresholds', () {
-      expect(moonDistanceKm(1.0), closeTo(149597870.7, 1e-6));
-      expect(classifyMoonDistance(359000), MoonDistanceKind.supermoon);
-      expect(classifyMoonDistance(384400), MoonDistanceKind.normal);
-      expect(classifyMoonDistance(406000), MoonDistanceKind.micromoon);
     });
   });
 

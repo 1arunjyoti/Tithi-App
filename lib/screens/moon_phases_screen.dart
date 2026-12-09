@@ -8,7 +8,7 @@ import '../features/moon/providers/moon_providers.dart';
 import '../features/moon/widgets/moon_countdown_card.dart';
 import '../features/moon/widgets/moon_hero.dart';
 import '../features/moon/widgets/moon_insight_cards.dart'
-    show MoonDistanceCard, MoonEclipseCard;
+    show MoonEclipseCard;
 import '../features/moon/widgets/moon_timings_card.dart';
 import '../features/moon/widgets/moon_upcoming_tab.dart';
 import '../features/moon/domain/full_moon_names.dart';
@@ -20,7 +20,7 @@ import '../theme/app_typography.dart';
 import '../widgets/page_scaffold.dart';
 import '../widgets/state_views.dart';
 
-/// Full-screen moon phases view: hero, lunar timings, distance, next eclipse,
+/// Full-screen moon phases view: hero, lunar timings, next eclipse,
 /// countdowns and upcoming dates. Panels live in `features/moon/widgets` so
 /// this file stays a thin coordinator.
 class MoonPhasesScreen extends ConsumerStatefulWidget {
@@ -139,13 +139,6 @@ class _MoonPhasesScreenState extends ConsumerState<MoonPhasesScreen>
               horizontal: AppTheme.pageGutter,
             ),
             child: MoonTimingsCard(date: selected),
-          ),
-          const SizedBox(height: AppTheme.cardGap),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppTheme.pageGutter,
-            ),
-            child: MoonDistanceCard(date: selected),
           ),
           const SizedBox(height: AppTheme.cardGap),
           const Padding(

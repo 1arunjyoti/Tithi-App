@@ -867,6 +867,10 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get countdownSwipeHint =>
+      'पिन करने के लिए बाएँ स्वाइप करें, हटाने के लिए दाएँ स्वाइप करें';
+
+  @override
   String get removeFromHomeScreen => 'होम स्क्रीन से हटाएँ';
 
   @override
@@ -2148,23 +2152,6 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get moonViewingEvening => 'सूर्यास्त के बाद';
-
-  @override
-  String get moonDistance => 'चंद्रमा की दूरी';
-
-  @override
-  String moonDistanceKm(String distance) {
-    return 'पृथ्वी से $distance किमी';
-  }
-
-  @override
-  String get supermoon => 'सुपरमून';
-
-  @override
-  String get micromoon => 'माइक्रोमून';
-
-  @override
-  String get averageDistance => 'औसत दूरी';
 
   @override
   String get nextEclipse => 'अगला ग्रहण';

@@ -24,9 +24,11 @@ void goToToday(WidgetRef ref) {
 class JumpToTodayButton extends ConsumerWidget {
   const JumpToTodayButton({super.key, this.shape = const CircleBorder()});
 
-  /// Diameter. One step below the 64dp navigation capsule it floats beside, so
-  /// it reads as a separate control rather than a fourth segment of the bar.
-  static const double size = 56;
+  /// Diameter. Matches the floating capsule's height exactly, so the pair
+  /// shares one baseline and overall height — it still reads as a separate
+  /// control (solid primary fill vs the capsule's translucent film), not a
+  /// fourth segment of the bar.
+  static const double size = 52;
 
   /// Outline. The bar's copy is a circle, matching the pill language of the
   /// capsule; the wide layout passes the FAB's rounded square so that layout

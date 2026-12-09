@@ -214,7 +214,11 @@ class MajorFestivalCard extends ConsumerWidget {
                         ),
                         if (countdown != null) ...[
                           const SizedBox(width: AppSpacing.s8),
-                          _CountdownChip(label: countdown, color: accent),
+                          _CountdownChip(
+                            label: countdown,
+                            color: accent,
+                            textColor: AppTheme.festivalAccentText(context),
+                          ),
                         ],
                       ],
                     ),
@@ -239,7 +243,7 @@ class MajorFestivalCard extends ConsumerWidget {
                       Text(
                         dateLine,
                         style: context.textTheme.titleSmall?.copyWith(
-                          color: accent,
+                          color: AppTheme.festivalAccentText(context),
                           fontWeight: AppTypography.bold,
                         ),
                       ),
@@ -398,10 +402,19 @@ class _GlyphChip extends StatelessWidget {
 
 /// "in N days", set as a pill so it scans without lengthening the date line.
 class _CountdownChip extends StatelessWidget {
-  const _CountdownChip({required this.label, required this.color});
+  const _CountdownChip({
+    required this.label,
+    required this.color,
+    required this.textColor,
+  });
 
   final String label;
+
+  /// Tint fill (and border, via alpha).
   final Color color;
+
+  /// Small chip text at AA-safe depth.
+  final Color textColor;
 
   @override
   Widget build(BuildContext context) {
@@ -418,7 +431,7 @@ class _CountdownChip extends StatelessWidget {
         label,
         maxLines: 1,
         style: TextStyle(
-          color: color,
+          color: textColor,
           fontSize: AppTypography.sizeFootnote,
           height: 1.2,
           fontWeight: AppTypography.bold,

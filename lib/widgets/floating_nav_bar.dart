@@ -31,7 +31,10 @@ class FloatingNavDestination {
 ///
 /// The capsule floats *over* the content: it does not reserve a strip of its
 /// own, and nothing is laid out behind an opaque background. Scrolling content
-/// therefore passes underneath it and reads through the blurred film. The host
+/// therefore passes underneath it and reads through the blurred film. A
+/// masked-background scrim behind the capsule (see [scrimKey]) dissolves
+/// that content into the page instead of letting it collide sharp-edged
+/// with the pill. The host
 /// still owes each scrollable [reserve] of extra bottom padding (as
 /// `HomeShell` passes through `bottomContentInset`) so the last row can come
 /// to rest above the pill instead of parking behind it.
@@ -79,20 +82,24 @@ class FloatingNavBar extends StatelessWidget {
   /// Capsule height. The destinations are centred inside it and are inset by
   /// [_edgeInset] on the left and right.
   ///
-  /// 56 is the slimmest the capsule goes without squeezing the pill: the pill
-  /// is 44, so 6dp of film stays above and below it. Taller than this and the
-  /// band around the pill reads as empty air rather than a background.
-  static const double height = 56;
+  /// 52 is the slimmest the capsule goes without squeezing the pill: the pill
+  /// is 44, so 4dp of film stays above and below it. Taller than this and the
+  /// band around the pill reads as empty air rather than a background; the
+  /// whole capsule is still the tap target, so 52 clears the 48dp minimum.
+  static const double height = 52;
 
   /// The capsule's corner radius: a stadium, so the end curve is the same
   /// shape whatever [height] is tuned to.
   static const double _radius = height / 2;
 
   /// Horizontal inset between the capsule's edge and the first/last
-  /// destination: breathing room at the capsule's rounded ends. The pill is
-  /// itself a stadium and its cap is inscribed in the capsule's cap, so this is
-  /// a visual gap, not a clipping guard.
-  static const double _edgeInset = 8;
+  /// destination. Deliberately equal to the vertical film padding
+  /// `(height - _pillHeight) / 2`: with both caps on the same center, the
+  /// pill sits in a uniform ring inside the capsule. Any larger end inset
+  /// offsets the pill cap's center from the capsule cap's, and the gap
+  /// beside the pill swells toward the corners while pinching at the
+  /// centerline — the uneven padding this replaced.
+  static const double _edgeInset = (height - _pillHeight) / 2;
 
   /// Gap between the capsule and the screen edges. Matches the home cards'
   /// gutter so the pill's edges line up with the content above it.
@@ -108,6 +115,32 @@ class FloatingNavBar extends StatelessWidget {
   /// capsule itself is as wide as the destinations need: measure this, not
   /// [FloatingNavBar], when asserting width.
   static const Key capsuleKey = Key('floating_nav_bar_capsule');
+
+  /// The masked background scrim behind the capsule: a full-screen copy of
+  /// the page background ([AppTheme.backgroundDecoration]) revealed by a
+  /// vertical alpha mask — opaque from the top of the [reserve] strip
+  /// (one [margin] above the capsule) to the screen's bottom edge,
+  /// transparent above it. Painting the *exact* background the tabs paint,
+  /// aligned to the same full-screen rect, is what makes the dissolve
+  /// seamless in every theme; a flat scaffold-colour fade bands against
+  /// the dark themes' diagonal gradient. Measure this when asserting the
+  /// fade's reach; it is screen-tall by design, so hosts must not clip it
+  /// to the bar's own box.
+  static const Key scrimKey = Key('floating_nav_bar_scrim');
+
+  /// The scrim's alpha mask: transparent above [fadeStart] (a screen
+  /// fraction), ramping to opaque at the bottom edge. With `dstIn` the
+  /// background copy shows only from the fade line down — reversing these
+  /// colours paints it over the top of the screen instead.
+  @visibleForTesting
+  static LinearGradient scrimMaskGradient(double fadeStart) {
+    return LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      stops: [fadeStart, 1],
+      colors: const [Colors.transparent, Colors.white],
+    );
+  }
 
   /// Inner horizontal padding of a pill. Part of the width every destination
   /// asks for; the only part that gives way when the window is vanishingly
@@ -171,39 +204,83 @@ class FloatingNavBar extends StatelessWidget {
         _measureLabel(destination.label, labelStyle, textScaler, textDirection),
     ];
 
-    return Padding(
-      // The system view inset is applied here. `reserve` deliberately excludes
-      // it: that value is only what hosts add as scroll padding.
-      padding: EdgeInsets.fromLTRB(margin, 0, margin, margin + bottomInset),
-      child: Center(
-        // Content-sized: `Center` loosens the width the shell's `left/right: 0`
-        // would otherwise pin, so the row can measure itself and stop at what
-        // the destinations need on a wide window, while still being clamped to
-        // `screen - 2 * margin` (where the capsule's resolver takes over).
-        // `heightFactor: 1` keeps this widget only as tall as the capsule, so
-        // the shell can still pin it with `bottom: 0`.
-        heightFactor: 1,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Flexible, not a bare child: once the trailing action is present
-            // the capsule has to know the width it has left, because its own
-            // slots are resolved against exactly that.
-            Flexible(
-              child: _capsule(
-                context,
-                labelWidths: labelWidths,
-                labelStyle: labelStyle,
+    // The scrim's mask stop, in screen fractions: opaque from the fade line
+    // (the top of the reserve strip, one margin above the capsule) to the
+    // bottom edge.
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final fadeTop = bottomInset + reserve;
+    final fadeStart = screenHeight > fadeTop
+        ? (1 - fadeTop / screenHeight).clamp(0.0, 1.0)
+        : 0.0;
+
+    return Stack(
+      // The scrim is screen-tall (see scrimKey) while this box is only the
+      // capsule strip: never clip it to the box, or the background gradient
+      // painted inside misaligns with the tabs' full-screen copy and the
+      // seam returns. The shell's root stack clips at the screen edge.
+      clipBehavior: Clip.none,
+      children: [
+        // The fade scrim: first child, so it paints behind the capsule.
+        // `IgnorePointer` keeps the hits exactly as they were when this area
+        // was transparent padding — the capsule's taps, the shell's swipe
+        // arena and the scrolling content underneath all keep them. The
+        // RepaintBoundary keeps the static background from repainting on
+        // scroll; only its cached layer composites under the mask.
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: screenHeight,
+          child: IgnorePointer(
+            child: ShaderMask(
+              key: scrimKey,
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (rect) =>
+                  scrimMaskGradient(fadeStart).createShader(rect),
+              child: RepaintBoundary(
+                child: DecoratedBox(
+                  decoration: AppTheme.backgroundDecoration(context),
+                ),
               ),
             ),
-            if (trailingAction != null)
-              _TrailingAction(
-                visible: showTrailingAction,
-                child: trailingAction!,
-              ),
-          ],
+          ),
         ),
-      ),
+        Padding(
+          // The system view inset is applied here. `reserve` deliberately
+          // excludes it: that value is only what hosts add as scroll padding.
+          padding: EdgeInsets.fromLTRB(margin, 0, margin, margin + bottomInset),
+          child: Center(
+            // Content-sized: `Center` loosens the width the shell's
+            // `left/right: 0` would otherwise pin, so the row can measure
+            // itself and stop at what the destinations need on a wide
+            // window, while still being clamped to `screen - 2 * margin`
+            // (where the capsule's resolver takes over).
+            // `heightFactor: 1` keeps this widget only as tall as the
+            // capsule, so the shell can still pin it with `bottom: 0`.
+            heightFactor: 1,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Flexible, not a bare child: once the trailing action is
+                // present the capsule has to know the width it has left,
+                // because its own slots are resolved against exactly that.
+                Flexible(
+                  child: _capsule(
+                    context,
+                    labelWidths: labelWidths,
+                    labelStyle: labelStyle,
+                  ),
+                ),
+                if (trailingAction != null)
+                  _TrailingAction(
+                    visible: showTrailingAction,
+                    child: trailingAction!,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -462,7 +539,7 @@ class _TrailingActionState extends State<_TrailingAction>
 
   /// Where the fade starts, expressed on the width's own curve: half of
   /// [_widthEnd] is where [Curves.easeOutCubic] has opened 87.5% of the slot -
-  /// exactly the share the 56dp action needs of the 64dp slot. By then the clip
+  /// exactly the share the 52dp action needs of the 60dp slot. By then the clip
   /// has finished trimming the gap, so it never trims the action.
   static const double _fadeStart = _widthEnd / 2;
 
@@ -582,7 +659,7 @@ class _DestinationButton extends StatelessWidget {
       width: slot.width,
       // The whole capsule height is the tap target; only the pill is 44 tall.
       // `SizedBox` only pins the width, so `Center` below expands to the row's
-      // 56dp cross axis (the capsule's height).
+      // 52dp cross axis (the capsule's height).
       child: Semantics(
         button: true,
         selected: selected,

@@ -124,16 +124,19 @@ class HomeLocationSetting extends ConsumerWidget {
     return SettingsActionTile(
       icon: Icons.home_rounded,
       title: l10n?.homeLocation ?? 'Home Location',
-      trailing: SizedBox(
-        width: 120,
-        child: Text(
-          homeLocation?.cityName ?? (l10n?.notSet ?? 'Not set'),
-          textAlign: TextAlign.end,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: context.textTheme.labelSmall?.copyWith(
-            color: context.secondaryInk,
-          ),
+      // Bare trailing text at its natural width, like every other settings
+      // row: the title gets the full remaining row width. ListTile
+      // measures trailing first, so a long city name always paints in
+      // full on one line and the title wraps before the city truncates —
+      // deliberate priority. (The old fixed 120dp box reserved that width
+      // even for "Not set", squeezing the title onto a second line.)
+      trailing: Text(
+        homeLocation?.cityName ?? (l10n?.notSet ?? 'Not set'),
+        textAlign: TextAlign.end,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: context.textTheme.labelSmall?.copyWith(
+          color: context.secondaryInk,
         ),
       ),
       onTap: () {

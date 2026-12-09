@@ -43,6 +43,10 @@ class FakeAccessibilityNotifier extends AccessibilityNotifier {
 
 ({Widget widget, ProviderContainer container, DateTime now}) moonTestScreen({
   ThemeData? theme,
+
+  /// Instantaneous phase for today; defaults to the mock day's raw 8.0 so
+  /// the today view renders exactly as the sunrise record always did.
+  ({double fraction, bool isWaxing, double rawTithi})? liveMoon,
 }) {
   final now = DateTime.now();
   final container = ProviderContainer(
@@ -68,6 +72,18 @@ class FakeAccessibilityNotifier extends AccessibilityNotifier {
       panchangForDateProvider.overrideWith(
         (ref, date) async => mockDayPanchang(date),
       ),
+      livePanchangProvider.overrideWith(
+        (ref, date) async => mockDayPanchang(date),
+      ),
+      liveMoonPhaseProvider.overrideWith(
+        (ref) async =>
+            liveMoon ??
+            (
+              fraction: MoonPhaseService.illuminationFractionForRawTithi(8.0)!,
+              isWaxing: true,
+              rawTithi: 8.0,
+            ),
+      ),
       // The new detail cards read the native/location seams. Host tests have
       // neither, so pin them to inert values and keep the hero/list behaviour
       // under test.
@@ -75,7 +91,6 @@ class FakeAccessibilityNotifier extends AccessibilityNotifier {
         (ref, date) async => const MoonSkyTimes(),
       ),
       moonViewingWindowProvider.overrideWith((ref, date) async => null),
-      moonDistanceInfoProvider.overrideWith((ref, date) async => null),
       upcomingEclipsesProvider.overrideWith((ref) async => <Eclipse>[]),
     ],
   );
@@ -175,6 +190,30 @@ void main() {
       expect(phase, lessThan(0.1));
     });
 
+    test('instantaneous raw tithi drives fraction and side across new moon', () {
+      // Arrange + Act: just before conjunction (waning) vs just after (waxing).
+      final before = MoonPhaseService.illuminationFractionForRawTithi(30.9);
+      final after = MoonPhaseService.illuminationFractionForRawTithi(1.1);
+
+      // Assert: symmetric around the 31.0/1.0 minimum, side flips with it.
+      expect(before, closeTo(0.1 / 15, 1e-9));
+      expect(after, closeTo(0.1 / 15, 1e-9));
+      expect(MoonPhaseService.isWaxingForRawTithi(30.9), isFalse);
+      expect(MoonPhaseService.isWaxingForRawTithi(1.1), isTrue);
+      expect(MoonPhaseService.isWaxingForRawTithi(16.0), isTrue);
+      expect(MoonPhaseService.isWaxingForRawTithi(16.1), isFalse);
+    });
+
+    test('instantaneous raw tithi rejects garbage', () {
+      // Act + Assert
+      for (final garbage in [double.nan, double.infinity, 0.0, -3.0, 99.0]) {
+        expect(
+          MoonPhaseService.illuminationFractionForRawTithi(garbage),
+          isNull,
+        );
+      }
+    });
+
     test('clampMoonScrubOffset keeps the offset in range', () {
       // Act + Assert
       expect(clampMoonScrubOffset(99), equals(moonScrubRangeDays));
@@ -184,6 +223,29 @@ void main() {
   });
 
   group('Moon scrub hero', () {
+    testWidgets('today renders the live phase, not the sunrise phase', (
+      tester,
+    ) async {
+      // Arrange: Dec-9-evening-like instant — live raw 1.8 (waxing Pratipada,
+      // 5.3%) while the day record still carries its sunrise fraction.
+      final harness = moonTestScreen(
+        liveMoon: (
+          fraction: (1.8 - 1) / 15,
+          isWaxing: true,
+          rawTithi: 1.8,
+        ),
+      );
+      addTearDown(harness.container.dispose);
+      await tester.pumpWidget(harness.widget);
+      await tester.pump(const Duration(milliseconds: 200));
+      // Second frame: MoonHero's live providers resolve after the screen's
+      // own data provider, so the first frame still shows the 0.0% fallback.
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // Assert: illumination follows the live instant.
+      expect(find.text('Illumination: 5.3%'), findsOneWidget);
+    });
+
     testWidgets('dragging back shows that date; double-tap resets to Today', (
       tester,
     ) async {

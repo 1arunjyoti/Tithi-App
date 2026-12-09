@@ -271,7 +271,7 @@ class _OverflowLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gold = AppTheme.festivalAccent(context);
+    final gold = AppTheme.festivalAccentText(context);
     final locale = AppLocalizations.of(context)?.localeName ?? 'en';
     final names = hidden
         .map(
@@ -315,6 +315,7 @@ class _ViewAllButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final gold = AppTheme.festivalAccent(context);
+    final goldText = AppTheme.festivalAccentText(context);
     final l10n = AppLocalizations.of(context);
     final label = totalCount > 0
         ? (l10n?.viewAllFestivalsCount(totalCount) ??
@@ -347,7 +348,7 @@ class _ViewAllButton extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: AppTypography.sizeProse,
                     fontWeight: AppTypography.bold,
-                    color: gold,
+                    color: goldText,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.s4),

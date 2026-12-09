@@ -198,7 +198,8 @@ class FestivalRowTile extends ConsumerWidget {
                               style: TextStyle(
                                 fontSize: AppTypography.sizeDetail,
                                 fontWeight: AppTypography.semibold,
-                                color: gold,
+                                // Small text: AA-safe depth (glyph keeps gold).
+                                color: AppTheme.festivalAccentText(context),
                               ),
                               // Two lines so the "in N days" suffix survives on
                               // narrow screens instead of ellipsizing away.

@@ -188,9 +188,29 @@ class _FestivalCountdownScreenState
                     AppTheme.navigationBarInset(context),
               ),
               itemBuilder: (context, index) {
-                // Header widget card at index 0
+                // Header widget card at index 0, with the swipe hint
+                // underneath it (first screenful: where discoverability
+                // matters, in small muted text).
                 if (index == 0) {
-                  return const HomeWidgetCard();
+                  return Column(
+                    children: [
+                      const HomeWidgetCard(),
+                      const SizedBox(height: AppSpacing.s12),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.s16,
+                        ),
+                        child: Text(
+                          l10n?.countdownSwipeHint ??
+                              'Swipe left to pin, right to delete',
+                          textAlign: TextAlign.center,
+                          style: context.textTheme.labelSmall?.copyWith(
+                            color: context.secondaryInk,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
                 }
                 // Trailing footer for undated entries.
                 if (hasUndatedNote && index == targets.length + 1) {
@@ -316,9 +336,9 @@ class _CountdownScreenLoading extends StatelessWidget {
     return const Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SkeletonBox(height: 108, radius: AppRadius.card),
+        SkeletonBox(height: 106, radius: AppRadius.card),
         SizedBox(height: AppTheme.cardGap),
-        SkeletonBox(height: 108, radius: AppRadius.card),
+        SkeletonBox(height: 106, radius: AppRadius.card),
       ],
     );
   }

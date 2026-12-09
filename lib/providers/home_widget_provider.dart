@@ -18,6 +18,7 @@ import '../l10n/app_localizations_hi.dart';
 import '../l10n/app_localizations_sa.dart';
 import '../models/festival_region.dart';
 import '../services/home_widget.dart';
+import '../services/moon_phase_service.dart';
 import '../utils/tithi_localization.dart';
 import 'calendar_provider.dart';
 import 'locale_provider.dart';
@@ -132,6 +133,9 @@ final panchangWidgetSyncProvider = Provider<void>((ref) {
       isToday: true,
       region: region,
       locale: locale.languageCode,
+      // Same live instant as the in-app hero disc; null until it resolves,
+      // in which case heroContentData keeps the sunrise fraction.
+      liveRawTithi: ref.watch(liveMoonPhaseProvider).valueOrNull?.rawTithi,
     );
     final names = masaTithiNames(
       masa: panchang.masa,

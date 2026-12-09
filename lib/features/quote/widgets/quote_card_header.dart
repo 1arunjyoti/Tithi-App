@@ -6,20 +6,18 @@ import '../../../theme/app_metrics.dart';
 import '../../../theme/app_theme.dart';
 import '../../../theme/app_typography.dart';
 
-/// Card header: gold-tinted glyph tile (same language as the festival rows),
-/// bold title with the browsed-day pill underneath, a filled "Today" reset
+/// Card header, editorial broadsheet style: just the bold title (no icon
+/// tile, no day-label pill/dateline underneath), a filled "Today" reset
 /// while browsing, and a tinted circular share button.
 class QuoteCardHeader extends StatelessWidget {
   const QuoteCardHeader({
     super.key,
-    required this.dayLabel,
     required this.showTodayReset,
     required this.onJumpToToday,
     required this.onShare,
     required this.l10n,
   });
 
-  final String dayLabel;
   final bool showTodayReset;
   final VoidCallback onJumpToToday;
   final VoidCallback onShare;
@@ -27,66 +25,27 @@ class QuoteCardHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Festival-gold accent shared with the Festivals & Events rows and the
-    // calendar's festival marks — NOT scheme primary (purple in the Krishna
-    // theme) — so this card sits visually with its home-screen neighbours.
-    final accent = AppTheme.festivalAccent(context);
     return Padding(
+      // 4dp explicit top padding + ~12dp from the row centering the title
+      // against the share button's 48dp target = the 16dp top inset the
+      // neighbouring home cards use (Festivals & Events, Countdowns).
+      // More explicit padding double-counts the centering and leaves the
+      // inside top edge deeper than the bottom.
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.s16,
-        AppSpacing.s14,
+        AppSpacing.s4,
         AppSpacing.s12,
         0,
       ),
       child: Row(
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppTheme.festivalTileBackground(context),
-              borderRadius: BorderRadius.circular(AppRadius.tile),
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              Icons.auto_stories_rounded,
-              size: AppIconSize.large,
-              color: accent,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.s12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  l10n?.dailyWisdom ?? 'Daily Wisdom',
-                  style: context.textTheme.titleMedium?.copyWith(
-                    fontWeight: AppTypography.bold,
-                    color: context.colors.onSurface,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.s4),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.s8,
-                    vertical: AppSpacing.s4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(AppRadius.round),
-                  ),
-                  child: Text(
-                    dayLabel,
-                    style: context.textTheme.labelSmall?.copyWith(
-                      color: accent,
-                      fontWeight: AppTypography.bold,
-                      letterSpacing: 0.4,
-                    ),
-                  ),
-                ),
-              ],
+            child: Text(
+              l10n?.dailyWisdom ?? 'Daily Wisdom',
+              style: context.textTheme.titleMedium?.copyWith(
+                fontWeight: AppTypography.bold,
+                color: context.colors.onSurface,
+              ),
             ),
           ),
           if (showTodayReset) ...[

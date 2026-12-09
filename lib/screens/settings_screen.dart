@@ -163,12 +163,17 @@ class SettingsScreen extends ConsumerWidget {
         final currentOverride = ref.watch(themeOverrideProvider);
         // Four icon+label segments are tight on a phone. Keep the expressive
         // segment chrome but tighten its spacing so labels are not ellipsized.
+        // borderWidth 0 (the M3E equivalent of `side: BorderSide.none`):
+        // this control already sits inside a bordered AppCard, so the card
+        // frames it — internal outline/divider strokes only collide with
+        // the active segment's own edge. Do not restore them here.
         final m3e = M3ETheme.of(context);
         final compactSegments = m3e.copyWith(
           segmentedButtonTheme: m3e.segmentedButtonTheme.copyWith(
             segmentHorizontalPadding: AppSpacing.s4,
             iconLabelGap: AppSpacing.s2,
             iconSize: AppIconSize.small,
+            borderWidth: 0,
           ),
         );
 

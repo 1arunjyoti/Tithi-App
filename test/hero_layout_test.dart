@@ -12,6 +12,7 @@ import 'package:tithi/providers/accessibility_provider.dart';
 import 'package:tithi/providers/calendar_provider.dart';
 import 'package:tithi/providers/location_provider.dart';
 import 'package:tithi/providers/panchang_provider.dart';
+import 'package:tithi/services/moon_phase_service.dart';
 import 'package:tithi/services/storage_service.dart';
 import 'package:tithi/widgets/moon_animation_widget.dart';
 import 'package:tithi/features/hero/widgets/paksha_hero_card.dart';
@@ -89,6 +90,9 @@ void main() {
           monthlyPanchangProvider.overrideWith((ref, m) => Future.value({})),
           cityNameProvider.overrideWithValue(const AsyncValue.data('Kolkata')),
           accessibilityProvider.overrideWith(_NoHapticsNotifier.new),
+          liveMoonPhaseProvider.overrideWith(
+            (ref) async => (fraction: 0.4, isWaxing: true, rawTithi: 7.0),
+          ),
         ],
         child: const MaterialApp(
           home: Scaffold(body: SingleChildScrollView(child: PakshaHeroCard())),

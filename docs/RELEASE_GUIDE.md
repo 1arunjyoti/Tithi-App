@@ -64,17 +64,58 @@ APK.
 ### Build
 
 - [ ] Build with the helper script — it bumps `+N` and prints the exact
-      output path:
+      output path. Every flag combination:
 
       ```powershell
-      .\build_release.ps1                 # APK, bumps build number
-      .\build_release.ps1 -Target Both    # APK + AAB for Play
-      .\build_release.ps1 -NoBump         # keep the current build number
+      .\build_release.ps1                  # APK, bumps build number (default)
+      .\build_release.ps1 -Target Apk      # same, spelled out
+      .\build_release.ps1 -Target AppBundle  # AAB only, for Play Store; bumps
+      .\build_release.ps1 -Target Both     # APK + AAB for Play; bumps
+      .\build_release.ps1 -NoBump          # APK, keep the current build number
+      .\build_release.ps1 -Fast -NoBump    # arm64-only APK, one AOT compile;
+                                           # fastest for device testing
+      .\build_release.ps1 -SplitPerAbi     # one small APK per ABI
+                                           # (~35-40 MB each); bumps
+      .\build_release.ps1 -DryRun -NoBump  # print version/target, write and
+                                           # build nothing
+      .\build_release.ps1 -DryRun          # preview the number it would bump to
+      .\build_release.ps1 -Target Both -NoBump -FlutterArgs @('--dart-define=ENV=prod')
+      .\build_release.ps1 -Target Both -NoBump -- --dart-define=ENV=prod
+                                           # the two lines above are equivalent:
+                                           # extra args go to `flutter build`
       ```
+
+      See the flag table under [build_release.ps1 flags](#build_releaseps1-flags)
+      below for constraints (e.g. `-Fast` and `-SplitPerAbi` cannot be combined).
 
 - [ ] APK is at
       `build/app/outputs/flutter-apk/tithi-X.Y.Z+N-release.apk`
 - [ ] Install that APK on a real device and smoke-test it
+
+#### `build_release.ps1` flags
+
+Source of truth is the `param()` block at the top of `build_release.ps1`
+(`Get-Help .\build_release.ps1 -Full` prints the same list):
+
+| Flag | Values / default | Effect |
+| --- | --- | --- |
+| `-Target` | `Apk` (default), `AppBundle`, `Both` | Builds `flutter build apk`, `appbundle`, or both, always `--release` |
+| `-NoBump` | switch, off by default | Keep the current `+N` in `pubspec.yaml`. Without it the script increments `+N` first and rolls the bump back if the build fails |
+| `-Fast` | switch | APK leg only: adds `--target-platform android-arm64` (one AOT compile instead of four). No effect on an AppBundle leg |
+| `-SplitPerAbi` | switch | APK leg only: adds `--split-per-abi` (one APK per ABI). No effect on an AppBundle leg |
+| `-DryRun` | switch | Prints the version and target it would use (with the bumped `+N` unless `-NoBump`), then exits: no `pubspec.yaml` write, no build. Signing is still checked first |
+| `-FlutterArgs` | string array, default empty | Extra arguments appended to every `flutter build` invocation (so with `-Target Both` they reach both the APK and the AAB build). Use `-FlutterArgs @('--dart-define=...')`, or `-- <args...>` when invoking from a PowerShell prompt |
+
+Constraints:
+
+- `-Fast` and `-SplitPerAbi` are mutually exclusive — the script throws
+  before touching `pubspec.yaml`.
+- `-Fast` / `-SplitPerAbi` are silently ignored for `AppBundle` builds;
+  they only change the APK leg of `-Target Both`.
+- Signing must be configured (`android/key.properties` or the
+  `TITHI_RELEASE_*` env vars) before any flag combination proceeds —
+  including `-DryRun` — so a build number is never consumed by a build
+  that cannot sign.
 
 ### Publish
 
@@ -147,6 +188,9 @@ build somewhere else without a code change:
 ```powershell
 .\build_release.ps1 -FlutterArgs @('--dart-define=UPDATE_REPO=owner/repo')
 ```
+
+(Add `-NoBump` if this is a rebuild of an already-bumped `+N`; see the
+flag table above.)
 
 If you ever rename or transfer the repository, either ship a build with
 the new `UPDATE_REPO` or every install silently stops finding updates

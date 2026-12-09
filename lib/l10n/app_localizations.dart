@@ -1674,6 +1674,12 @@ abstract class AppLocalizations {
   /// **'{days} days to go'**
   String daysRemaining(Object days);
 
+  /// Hint under the home-widget card on the countdown screen: swipe gestures for pin/delete
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe left to pin, right to delete'**
+  String get countdownSwipeHint;
+
   /// Tooltip for removing countdown from home screen
   ///
   /// In en, this message translates to:
@@ -3899,36 +3905,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'After sunset'**
   String get moonViewingEvening;
-
-  /// Heading of the Moon distance card
-  ///
-  /// In en, this message translates to:
-  /// **'Moon distance'**
-  String get moonDistance;
-
-  /// Moon distance in kilometres from Earth
-  ///
-  /// In en, this message translates to:
-  /// **'{distance} km from Earth'**
-  String moonDistanceKm(String distance);
-
-  /// Label for a Moon closer than 360000 km
-  ///
-  /// In en, this message translates to:
-  /// **'Supermoon'**
-  String get supermoon;
-
-  /// Label for a Moon farther than 405000 km
-  ///
-  /// In en, this message translates to:
-  /// **'Micromoon'**
-  String get micromoon;
-
-  /// Label for a Moon at ordinary distance
-  ///
-  /// In en, this message translates to:
-  /// **'Average distance'**
-  String get averageDistance;
 
   /// Heading of the next eclipse card
   ///

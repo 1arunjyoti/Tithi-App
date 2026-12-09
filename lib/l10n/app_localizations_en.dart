@@ -866,6 +866,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get countdownSwipeHint => 'Swipe left to pin, right to delete';
+
+  @override
   String get removeFromHomeScreen => 'Remove from home screen';
 
   @override
@@ -2142,23 +2145,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get moonViewingEvening => 'After sunset';
-
-  @override
-  String get moonDistance => 'Moon distance';
-
-  @override
-  String moonDistanceKm(String distance) {
-    return '$distance km from Earth';
-  }
-
-  @override
-  String get supermoon => 'Supermoon';
-
-  @override
-  String get micromoon => 'Micromoon';
-
-  @override
-  String get averageDistance => 'Average distance';
 
   @override
   String get nextEclipse => 'Next eclipse';

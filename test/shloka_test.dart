@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tithi/features/quote/domain/quote_day_navigation.dart';
 import 'package:tithi/features/quote/domain/shloka_share_text.dart';
 import 'package:tithi/features/quote/domain/shloka_translation.dart';
 import 'package:tithi/models/shloka.dart';
@@ -279,26 +278,6 @@ void main() {
       // Assert
       expect(text, contains('English'));
       expect(text, contains('हिन्दी'));
-    });
-  });
-
-  group('Quote Day Label Tests', () {
-    test('returns relative labels for today and adjacent days', () {
-      // Arrange
-      final date = DateTime(2026, 5, 17);
-
-      // Act + Assert
-      expect(quoteDayLabel(date, 0), equals('Today'));
-      expect(quoteDayLabel(date, -1), equals('Yesterday'));
-      expect(quoteDayLabel(date, 1), equals('Tomorrow'));
-    });
-
-    test('returns formatted date for farther offsets', () {
-      // Act
-      final label = quoteDayLabel(DateTime(2026, 3, 5), 7);
-
-      // Assert
-      expect(label, equals('Mar 5'));
     });
   });
 

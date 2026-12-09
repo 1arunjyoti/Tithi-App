@@ -5620,7 +5620,8 @@
       "paksha": "Shukla",
       "tithi": 15,
       "conditions": "Purnima",
-      "recurring": true
+      "recurring": true,
+      "vriddhi": "first"
     },
     "rituals": {
       "steps": [
@@ -5657,7 +5658,8 @@
       "paksha": "Krishna",
       "tithi": 15,
       "conditions": "Amavasya",
-      "recurring": true
+      "recurring": true,
+      "vriddhi": "first"
     },
     "rituals": {
       "steps": [

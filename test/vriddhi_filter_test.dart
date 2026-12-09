@@ -183,6 +183,49 @@ void main() {
       }
     });
 
+    test(
+      'generic Amavasya/Purnima markers keep only the first day of a run',
+      () async {
+        // Dec 2026: Amavasya prevails at two sunrises (Dec 8 + 9). With the
+        // default 'both', the month/home path kept both days while the
+        // forward scan (recurring expansion restarts +25d) resolved only
+        // Dec 8 — the two screens disagreed. 'first' is the shared-pipeline
+        // knob that trims the run to the scan's day, as for Ekadashi.
+        Festival catalogFestival(String id) {
+          final file = File('assets/festivals.json');
+          final decoded = jsonDecode(file.readAsStringSync()) as List;
+          final entry = decoded.cast<Map<String, dynamic>>().firstWhere(
+            (f) => f['id'] == id,
+            orElse: () => throw StateError('festival $id not found'),
+          );
+          return Festival.fromJson(entry);
+        }
+
+        for (final id in ['amavasya', 'purnima']) {
+          expect(rulesOf(id)['vriddhi'], equals('first'), reason: id);
+        }
+
+        final amavasya = catalogFestival('amavasya');
+        final d1 = DateTime(2026, 12, 8);
+        final d2 = DateTime(2026, 12, 9);
+        final filtered = applyVriddhiFilter({
+          d1: testDay(d1, [amavasya]),
+          d2: testDay(d2, [amavasya]),
+        });
+        expect(filtered[d1]!.festivals.map((f) => f.id), equals(['amavasya']));
+        expect(filtered[d2]!.festivals, isEmpty);
+
+        // Scan side agrees on the same single day.
+        final resolved = await resolveVriddhiCandidate(
+          festival: amavasya,
+          candidate: d1,
+          baseDate: d1.subtract(const Duration(days: 7)),
+          matchesDay: (day) async => day == d1 || day == d2,
+        );
+        expect(resolved.occurrence, equals(d1));
+      },
+    );
+
     test('Durga Puja days keep every sunrise and skip the grace window', () {
       for (final id in [
         'shashthi_durga_puja',

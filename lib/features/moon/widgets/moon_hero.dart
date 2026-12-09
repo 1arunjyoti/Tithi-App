@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/feedback/app_haptics.dart';
+import '../../../core/format/date_only.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../providers/calendar_provider.dart';
 import '../../../providers/panchang_provider.dart';
 import '../../../services/moon_phase_service.dart';
 import '../../../theme/app_theme.dart';
@@ -73,19 +75,37 @@ class _MoonHeroState extends ConsumerState<MoonHero> {
     final theme = Theme.of(context);
     final selected = ref.watch(moonSelectedDateProvider);
     final offset = ref.watch(moonScrubOffsetProvider);
+    // Today is live like the home hero: label from the live record and the
+    // disc from the instantaneous phase, never the sunrise fraction.
+    // Scrubbed/picked dates stay on their sunrise-pinned day record.
+    final isToday = isSameDay(selected, ref.watch(todayDateProvider));
     final dayPanchang = ref
-        .watch(panchangForDateProvider(selected))
+        .watch(
+          isToday
+              ? livePanchangProvider(selected)
+              : panchangForDateProvider(selected),
+        )
         .valueOrNull;
-    final shownWaxing = dayPanchang?.paksha == 'Shukla';
-    final targetPhase = dayPanchang != null
-        ? MoonPhaseService.illuminationFractionForDay(
-            tithiNumber: dayPanchang.tithiNumber,
-            isShukla: shownWaxing,
-            rawTithi: dayPanchang.rawTithi,
-          )
-        : 0.0;
+    final liveMoon = isToday
+        ? ref.watch(liveMoonPhaseProvider).valueOrNull
+        : null;
+    final shownWaxing =
+        liveMoon?.isWaxing ?? (dayPanchang?.paksha == 'Shukla');
+    final targetPhase =
+        liveMoon?.fraction ??
+        (dayPanchang != null
+            ? MoonPhaseService.illuminationFractionForDay(
+                tithiNumber: dayPanchang.tithiNumber,
+                isShukla: shownWaxing,
+                rawTithi: dayPanchang.rawTithi,
+              )
+            : 0.0);
     final stage = moonPhaseStage(targetPhase, shownWaxing);
-    final age = dayPanchang == null ? null : lunarAgeDays(dayPanchang.rawTithi);
+    final age = liveMoon != null
+        ? lunarAgeDays(liveMoon.rawTithi)
+        : dayPanchang == null
+        ? null
+        : lunarAgeDays(dayPanchang.rawTithi);
     // A pale surface needs a little less bloom to keep the rim crisp.
     final glowStrength = widget.isDark ? 1.0 : 0.82;
 

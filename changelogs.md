@@ -18,6 +18,77 @@ Format:
 - <where it lives: files / services / providers>
 ```
 
+## 2026-12-09 - 0.9.25+54
+
+### Moon disc follows the live instant, not the sunrise sample
+
+- The hero card moon, the Moon Phases hero and the Android home-widget payload painted the fraction sampled at sunrise (`PanchangData.rawTithi`, pinned by design) all day, while the tithi label flipped live at its boundary: on Dec 9 2026 the card read "Pratipada" from 06:21 but kept showing the fully dark disc of the 06:15 sunrise sample (raw 30.99, just before the Amavasya→Pratipada wrap).
+- Today now evaluates `calculateTithi(now)` through `liveMoonPhaseProvider` (`lib/services/moon_phase_service.dart`), refreshed on the label's existing liveness model — tithi-boundary ticks (whose `_arm` refreshes `liveNowProvider` before flipping), entry, resume and midnight rollover, with no polling timer of its own; between boundaries the disc holds the boundary-instant fraction (stale by at most one tithi). Do not re-derive the disc from the day record for today: `rawTithi` must stay sunrise-pinned (festival/sunrise history reads it), so liveness rides the separate `liveRawTithi` input threaded through `heroContentData` (`lib/features/hero/domain/hero_content.dart`) and `MoonAnimationWidget` consumers in `hero_card_body.dart`, `moon_hero.dart` and `home_widget_provider.dart`. Browsed/scrubbed dates pass no live value and keep the sunrise fraction of that day.
+- Instantaneous helpers `MoonPhaseService.illuminationFractionForRawTithi` / `isWaxingForRawTithi` return null on garbage input; the provider throws then and widgets fall back to the sunrise fraction.
+- Regression: `test/live_moon_phase_test.dart` (scripted ephemeris: pre-dawn waning vs evening waxing across the Dec 9 wrap, boundary-tick refresh re-reading the wall clock, garbage), `test/hero_content_test.dart` (live override vs frozen udaya on the flipped Pratipada record), `test/moon_scrub_test.dart` (today renders the live 5.3%).
+
+### Amavasya/Purnima markers keep one day on the home card
+
+- Dec 2026 Amavasya prevails at two sunrises (Dec 8 + 9): the home card showed it twice while the all-festivals scan showed Dec 8 only. Both read the same matcher; the generic markers carried the default `vriddhi: "both"`, so the per-day path kept every sunrise and the recurring forward scan (restart +25d) kept only the first.
+- `assets/festivals.json`: the generic `amavasya` and `purnima` entries now set `"vriddhi": "first"`, so the shared `applyVriddhiFilter` trims a two-sunrise run to its first day in the month grid, home card and notifications — the same day `resolveVriddhiCandidate` resolves in the scan. Do not drop the field: the default `both` reintroduces the two-row reading.
+- No cache bumps needed: the JSON edit changes the catalog fingerprint (reseed + year-snapshot miss), the stored Dec 8 occurrence stays correct under `first`, and raw-tithi caches are unaffected.
+- Regression: `test/vriddhi_filter_test.dart` pins both markers to `first` and the Dec 8/9 2026 two-day run trimming to Dec 8 on both pipeline paths.
+
+### Fade scrim under the floating nav pill
+
+- Scrolling content now dissolves into the page colour beneath the Today | Festivals capsule instead of colliding sharp-edged with it mid-sentence.
+- `FloatingNavBar` paints the scrim as its Stack's first child, screen-tall and bottom-anchored: a copy of `AppTheme.backgroundDecoration` revealed by a vertical `dstIn` alpha mask (`FloatingNavBar.scrimMaskGradient`, transparent above the fade line → opaque at the bottom), starting at the top of the reserve strip (one margin above the capsule). Reusing the exact page background aligned full-screen is what makes it seamless — a flat scaffold fade bands against the dark diagonal gradient. Do not reverse the mask colours (the copy then covers the top), clip it to the bar box, or wrap it in a hit-testing box: it is `IgnorePointer`, so taps, the shell's bar swipe and content scroll keep their hits.
+- `FloatingNavBar.scrimKey` (`lib/widgets/floating_nav_bar.dart`) is the knob to measure; the drawer fade in `HomeShell` covers the scrim because it wraps the whole bar.
+- Regression: `test/floating_nav_bar_test.dart` pins the scrim's height, mask direction, exact-background decoration and pointer pass-through.
+
+### Sleeker floating capsule with a crisp vermilion/gold pill
+
+- Capsule height 56 → 52 (film padding 6dp → 4dp around the 44dp pill); `FloatingNavBar.reserve`, the tab bottom insets, FAB/snackbar lift and the scrim fade line all derive from `height`/`reserve`, so they follow automatically. The whole 52dp capsule remains the tap target. The end inset now equals that 4dp film padding (`(height - _pillHeight) / 2`), putting the pill cap concentric with the capsule cap — the old 8dp end inset offset the caps and left uneven, swollen corners beside the pill.
+- `JumpToTodayButton.size` 56 → 52 to match the capsule height exactly, so the trailing action and capsule share one height and baseline instead of the row growing around a taller button.
+- Active pill pairing changed in `AppTheme.accentTint` / `onAccentTint` (only consumer is this pill): subtle 12% tint (was the festival accent at 18%, reading as heavy peach/brown over the film) with bold deep vermilion `#C2410C` (`shuklaAccentDeep`) ink in light, luminous gold `#FFB74D` (`moonDiscLightB`) ink in PureDark, and luminous amethyst (`festivalAccentKrishna`) ink in Krishna — gold on Krishna's indigo read as muddy brown and ignored the theme. The Krishna capsule film also carries the `#2A264A` surface hairline so its edge stays defined on indigo. High Contrast keeps the solid festival accent + `onFestivalAccent` pairing.
+- Regression: `test/floating_nav_bar_test.dart` pins the 4dp film padding and the vermilion/gold tint+ink pairing per theme.
+
+### Appearance selector drops its internal borders
+
+- The Settings Appearance `M3ESegmentedButton` no longer paints its outline ring or the vertical dividers between segments; the `AppCard` around it is the frame, and the selected segment sits as a clean borderless pill on the card surface with no divider line touching it.
+- Set locally in the existing compact-segments override (`lib/screens/settings_screen.dart`): `borderWidth: 0` on `M3ESegmentedButtonTheme.copyWith` — the M3E equivalent of `side: BorderSide.none`. In this package `borderWidth` drives both the group outline and every divider, so 0 removes all internal strokes. Scoped locally rather than globally in `ThemeData`, since the Material `segmentedButtonTheme` does not reach `M3ESegmentedButton` and this is the app's only segmented button.
+- Regression: `test/settings_appearance_segment_test.dart` pins `borderWidth == 0` on the selector's local theme.
+- Home Location's trailing value no longer sits in a fixed 120dp box (`lib/features/settings/widgets/location_settings.dart`): like every other settings row it is a bare `Text` at natural width, so the title gets the full remaining row width and both stay on one line. Priority under squeeze is deliberate: `ListTile` measures trailing first, so long city names always paint in full and the title wraps before the city truncates. Regression: `test/home_location_setting_test.dart`.
+
+### Daily Wisdom goes editorial broadsheet
+
+- `QuoteCardHeader` (`lib/features/quote/widgets/quote_card_header.dart`) drops the 44dp book-icon tile beside the title and the today/date label under it entirely (no pill, no dateline — the label plumbing through `DailyQuoteWidget` and `quoteDayLabel` is removed with it). The header is now purely typographic: bold title only.
+- The filled "Today" reset button shown while browsing and the share button are unchanged and functional. Inside insets now match the neighbouring home cards: title 16dp from the top (4dp explicit padding + ~12dp from the row centering it against the share button's 48dp target — more explicit padding double-counted) and 16dp below the control bar.
+- Regression: `test/quote_card_header_test.dart` pins the tile/pill removal and the reset button.
+
+### Calendar secondary numeral corner-anchored top-right
+
+- `CalendarCell` (`lib/features/calendar/widgets/calendar_cell.dart`) tucks the secondary (lunar) numeral into the top-right corner (`Positioned(top: 4, right: 6)`, micro size, tabular figures) instead of the top-left, clear of the centered primary date so the two numbers never collide. Primary styling and cell semantics (day + detail) unchanged.
+- Regression: `test/calendar_cell_test.dart` pins the corner anchoring, centered primary and tabular secondary.
+
+### Home hero harmonized into the Shukla family
+
+- The home-screen Paksha hero keeps its warm solar signature but locks into the same hue family as the calendar below it: gradient stops softened `#FFF3E0 → #FFE0B2` to `#FFF7EE → #FFEBDC` (warm sunlit tint, not heavy cream), ink swapped `#4E342E` (brown) → `#1C1917` (warm charcoal), accent swapped `#BF360C` (burnt orange) → `shuklaAccentDeep` `#C2410C` — now an alias of the shared constant (`heroHomeShukla*` in `lib/theme/app_theme.dart`), so the two cannot drift apart again. Dark themes unchanged.
+- Regression: `test/shukla_crisp_theme_test.dart` pins the softened stops, warm-charcoal ink and deep-vermilion accent.
+- Shukla small text now uses deep vermilion (#C2410C, ~5.15:1 on white) via the new `AppTheme.festivalAccentText` helper — `calendarTodayForeground`, festival-row gold lines, countdown eyebrow/date/pill text, major-card date line + countdown chip, home overflow/view-all labels, and the Daily Wisdom festival chip/source line. Fills, icons, dots, rings and large display keep the brighter `shuklaAccent` (#E84A1B, ~3.95:1); dark themes and High Contrast are unchanged. The countdown pill tint dropped to 6% so the deep text on its own tint stays above AA 4.5:1. The Shukla scheme primary itself also flipped to deep vermilion, so primary-coloured small text everywhere (settings section headers, Eclipse/Moon tab labels, M3E text buttons) meets AA without per-site tokens; bright vermilion survives only in `festivalAccent` fills/dots/display.
+- Regression: `test/shukla_crisp_theme_test.dart` pins the text/fill split; `test/event_overflow_test.dart` pins the pill contrast floor.
+- PureDark today ring (`calendarTodayRing`) now returns luminous gold `moonDiscLightB` (#FFB74D) instead of falling back to the muddy `warningDarkContainer` (#E65100) next to the gold selection gradient.
+- Regression: `test/shukla_crisp_theme_test.dart` pins the PureDark today ring.
+- Krishna evolves from synthwave to editorial celestial: background `#10002B` → `#0C0B18` (`krishnaBackground`), card surfaces `#240046` at 60% alpha → opaque `#16142A` with a 1px `#2A264A` hairline (`krishnaSurface`/`krishnaSurfaceHairline`), page gradient stops follow, and hero gradient steps calmed to midnight indigo. Standard-mode primary promoted from `#7B2CBF` (~1.5:1 on dark) to the luminous amethyst `festivalAccentKrishna` (#C77DFF) — today ring and primary-tinted icons/text follow automatically; the High Contrast brightening swap is gone. Neon cyan #4CC9F0 softened to moonstone #67D4E8 (dots/tertiary) and hero moon accents move to lunar champagne #E6D5B8. The selected-day gradient stops stay saturated fills by design, and `splashBackgroundDark` is untouched (launch-window sync).
+- Regression: `test/shukla_crisp_theme_test.dart` Krishna group pins surfaces, primary, ring/dots/moon-fill and gradient stops.
+
+### Moon Phases screen drops the distance card
+
+- `MoonDistanceCard` is removed from `MoonPhasesScreen` (timings now flow straight into the next-eclipse card), along with its whole backing chain: the card widget in `moon_insight_cards.dart`, `moonDistanceInfoProvider`/`moonDistanceServiceProvider`, `MoonDistanceService`, the `moon_distance` domain classifier, and the `moonDistance`/`moonDistanceKm`/`supermoon`/`micromoon`/`averageDistance` l10n keys (all four `.arb` files, regenerated).
+- Regression: `test/moon_details_cards_test.dart`, `test/moon_details_domain_test.dart` and `test/moon_scrub_test.dart` updated to the card-less screen.
+
+### Compact pill badges in Festival Countdowns
+
+- `FestivalCountdownTile` drops the bulky 76dp leading day-count square for a compact footprint: the count is now a tinted-accent pill spelling out the full “300 days” (localized number + day/days word, tabular figures) aligned to the right edge before the chevron/actions, with the title and date on the left. Tinted accent fill with bold accent text at label size — clear without shouting over the title; screen readers hear the full “N days to go”.
+- `FestivalCountdownTile.textColumnInset` is now 0 (title starts at the row’s leading edge), so the home card’s inter-row divider starts under the title; the divider also ends `homeCardRowInset` short of the far edge (`InsetRowDivider.trailingInset`, new — defaults 0 for the Festivals & Events card), so the rule follows the entries’ horizontal padding on both sides. The loading skeleton mirrors the new layout (lines + pill) at the loaded height.
+- Regression: `test/festival_countdown_card_test.dart` pins the flush divider, title-aligned gutter and the right-edge tabular pill.
+- On the standalone countdown screen pin/delete are swipe actions on the card instead of trailing buttons (pill + two 48dp targets squeezed the title to a sliver): swipe right-to-left pins/unpins (accent reveal), left-to-right deletes (error reveal), via a custom `_SwipeActions` wrapper (`FestivalCountdownTile`, `showActions`) rather than `Dismissible` — Dismissible slice-clips its background to a rectangle, poking square corners past the moving card's rounded corner mid-swipe; the custom wrapper translates the card over full-size rounded reveals so the boundary follows the card's curve. Pin snaps back as a toggle; delete is owned by the provider removal. The same actions are exposed as custom semantics actions for swipe-less input. Embedded home rows are unchanged (chevron, no swipes). Activation needs only a quarter-card swipe (or a fast fling), and a small localized hint (“Swipe left to pin, right to delete”, new `countdownSwipeHint` key) sits under the header card on the countdown screen. Pinned standalone cards carry a filled home glyph beside the pill so they stay findable in a long chronological list (embedded home rows are all pinned, so they show none).
+
 ## 2026-11-28 - 0.9.16+49
 
 ### Scroll-aware app bars

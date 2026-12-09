@@ -78,8 +78,8 @@ void main() {
     ]);
 
     // Assert: one hairline between 3 rows, none after the last. The indent
-    // clears the day badge *and* the row's own horizontal inset, so the
-    // divider starts under the text column and not under the badge.
+    // clears the row's own horizontal inset, so the divider starts under
+    // the text column (now at the row's leading edge).
     expect(find.byType(InsetRowDivider), findsNWidgets(2));
     for (final divider in tester.widgetList<InsetRowDivider>(
       find.byType(InsetRowDivider),
@@ -88,11 +88,14 @@ void main() {
         divider.leadingInset,
         FestivalCountdownTile.textColumnInset + AppTheme.homeCardRowInset,
       );
+      // Both sides follow the entries' horizontal padding: the rule ends
+      // where the row content (pill/chevron) ends, not at the card edge.
+      expect(divider.trailingInset, AppTheme.homeCardRowInset);
     }
 
     // Assert: the embedded row carries no surface of its own, and its
     // horizontal inset plus the base card's 4dp side padding add up to the
-    // heading's 16dp gutter, so its day badge aligns with the heading.
+    // heading's 16dp gutter, so its title aligns with the heading.
     final surface = tester.widget<Container>(
       find
           .descendant(
@@ -108,19 +111,143 @@ void main() {
     expect(padding.top, greaterThan(0));
 
     final header = tester.getTopLeft(find.text('Festival Countdowns'));
-    final badge = tester.getTopLeft(
-      find.byWidget(
-        tester
-            .widgetList<Container>(
-              find.descendant(
-                of: find.byType(FestivalCountdownTile).first,
-                matching: find.byType(Container),
+    final title = tester.getTopLeft(find.text('Diwali'));
+    expect(title.dx, closeTo(header.dx, 0.5));
+  });
+
+  testWidgets(
+    'tinted pill badge sits at the right edge with tabular days count',
+    (tester) async {
+      // Arrange: one far-future target, embedded (home card) row.
+      await pumpCard(tester, [
+        _target(id: 'durga_puja', title: 'Durga Puja', days: 300),
+      ]);
+
+      // Assert: no bulky leading square badge remains; the days render as
+      // a tinted-accent pill reading "300 days" (full word, not "300d")
+      // on the right side of the row, tabular.
+      final pillText = find.text('300 days');
+      expect(pillText, findsOneWidget);
+      final tile = tester.getRect(find.byType(FestivalCountdownTile).first);
+      final pill = tester.getRect(pillText);
+      expect(pill.center.dx, greaterThan(tile.center.dx));
+      expect(pill.right, lessThan(tile.right));
+      final style = tester.widget<Text>(pillText).style!;
+      expect(style.fontFeatures, contains(const FontFeature.tabularFigures()));
+      // Tinted accent fill (not solid) with AA-safe text-depth accent at
+      // label size: the count stays clear without shouting over the title.
+      expect(style.fontSize, lessThan(20));
+      final context = tester.element(pillText);
+      final accent = AppTheme.festivalAccent(context);
+      expect(style.color, AppTheme.festivalAccentText(context));
+      final pillDecoration = tester
+          .widget<Container>(
+            find
+                .ancestor(
+                  of: pillText,
+                  matching: find.byType(Container),
+                )
+                .first,
+          )
+          .decoration! as BoxDecoration;
+      expect(
+        pillDecoration.color,
+        accent.withValues(alpha: 0.06),
+      );
+      // Title is the leading element now, at the row's left edge.
+      final title = tester.getRect(find.text('Durga Puja'));
+      expect(title.left, lessThan(pill.left));
+    },
+  );
+
+  testWidgets(
+    'standalone tile swipes: right-to-left pins, left-to-right deletes',
+    (tester) async {
+      var pinned = false;
+      var removed = false;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            accessibilityProvider.overrideWith(_NoHapticsNotifier.new),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.shuklaTheme,
+            home: Scaffold(
+              body: FestivalCountdownTile(
+                target: _target(id: 'durga_puja', title: 'Durga Puja', days: 300),
+                showActions: true,
+                onToggleHome: () => pinned = true,
+                onRemove: () => removed = true,
               ),
-            )
-            .firstWhere((c) => c.constraints?.maxWidth == 76),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // No pin/delete buttons occupy the row any more; the title column
+      // is only beside the pill.
+      expect(find.byIcon(Icons.home_outlined), findsNothing);
+      expect(find.byIcon(Icons.delete_outline_rounded), findsNothing);
+      final pill = tester.getRect(find.text('300 days'));
+      final title = tester.getRect(find.text('Durga Puja'));
+      expect(title.right, lessThanOrEqualTo(pill.left));
+
+      // Swipe right-to-left (endToStart) pins; item stays (toggle). The
+      // 300dp drag on the 800dp test surface only clears the lowered
+      // 0.25 dismiss threshold (200dp), not the 0.4 default (320dp).
+      await tester.drag(
+        find.byType(FestivalCountdownTile),
+        const Offset(-300, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(pinned, isTrue);
+      expect(removed, isFalse);
+
+      // Swipe left-to-right (startToEnd) deletes.
+      await tester.drag(
+        find.byType(FestivalCountdownTile),
+        const Offset(300, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(removed, isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('pinned standalone tile shows a filled home indicator', (
+    tester,
+  ) async {
+    Future<void> pump({required bool pinned}) => tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          accessibilityProvider.overrideWith(_NoHapticsNotifier.new),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.shuklaTheme,
+          home: Scaffold(
+            body: FestivalCountdownTile(
+              target: _target(id: 'durga_puja', title: 'Durga Puja', days: 300),
+              showActions: true,
+              isPinnedToHome: pinned,
+              onToggleHome: () {},
+              onRemove: () {},
+            ),
+          ),
+        ),
       ),
     );
-    expect(badge.dx, closeTo(header.dx, 0.5));
+
+    // Pinned: filled home glyph beside the pill, scannable in a long list.
+    await pump(pinned: true);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.home_rounded), findsOneWidget);
+
+    // Unpinned: no indicator (absence is the tell; swipe reveals outline).
+    await pump(pinned: false);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.home_rounded), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('countdown rows keep a comfortable tap target', (tester) async {
@@ -130,7 +257,7 @@ void main() {
       _target(id: 'holi', title: 'Holi', days: 200),
     ]);
 
-    // Assert: the day badge alone is 76, so the flush row clears 48dp.
+    // Assert: title/date column plus row padding clears 48dp comfortably.
     for (final element in find.byType(FestivalCountdownTile).evaluate()) {
       expect(element.size!.height, greaterThanOrEqualTo(48));
     }

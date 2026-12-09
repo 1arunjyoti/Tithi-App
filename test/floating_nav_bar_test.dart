@@ -33,11 +33,12 @@ Widget _harness({
   double textScale = 1.0,
   bool highContrast = false,
   List<FloatingNavDestination> destinations = _destinations,
+  ThemeData? theme,
 }) {
   return ProviderScope(
     overrides: [accessibilityProvider.overrideWith(_FixedAccessibility.new)],
     child: MaterialApp(
-      theme: ThemeData(useMaterial3: true),
+      theme: theme ?? ThemeData(useMaterial3: true),
       home: Scaffold(
         body: Builder(
           builder: (context) {
@@ -185,6 +186,9 @@ void main() {
         pill.top - capsule.top,
         moreOrLessEquals(capsule.bottom - pill.bottom, epsilon: 0.5),
       );
+      // Sleeker proportions: only 4dp of film above and below the pill.
+      expect(pill.top - capsule.top, moreOrLessEquals(4, epsilon: 0.5));
+      expect(capsule.height, FloatingNavBar.height);
       // The pill still has to hold the icon and the label at 2x text.
       expect(pill.height, greaterThanOrEqualTo(44));
     });
@@ -205,10 +209,17 @@ void main() {
 
       // Assert: only the capsule's edge inset separates the pill from the
       // edge — no leftover free space parked out there.
-      const edgeInset = 8.0;
+      // Equal to the vertical film padding, so the pill cap is concentric
+      // with the capsule cap (uniform ring, no corner swell).
+      const edgeInset = 4.0;
       expect(
         pill.right,
         moreOrLessEquals(capsule.right - edgeInset, epsilon: 0.5),
+      );
+      // Same inset at the left end: the ring is uniform on both sides.
+      expect(
+        tester.getRect(pills.first).left,
+        moreOrLessEquals(capsule.left + edgeInset, epsilon: 0.5),
       );
     });
 
@@ -557,21 +568,68 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('the selected pill is an accent tint, not a solid block', (
+    testWidgets(
+      'the selected pill is a crisp vermilion tint with deep vermilion ink',
+      (tester) async {
+        // Arrange / Act
+        await tester.pumpWidget(_harness(selected: 0, onSelected: (_) {}));
+
+        // Assert: light theme pairs a subtle 12% wash of the deep vermilion
+        // (#C2410C) with bold deep-vermilion label/icon — not the festival
+        // accent (#E84A1B) at 18%, which read as a heavy peach block over
+        // the film. High Contrast gets the solid accent back (see
+        // [AppTheme.accentTint]).
+        final fill = _pillDecoration(tester, 0).color!;
+        expect(fill.withValues(alpha: 1), AppTheme.shuklaAccentDeep);
+        expect(fill.a, moreOrLessEquals(0.12, epsilon: 0.01));
+        expect(_pillLabelColor(tester, 0), AppTheme.shuklaAccentDeep);
+      },
+    );
+
+    testWidgets('dark themes pair the gold tint with luminous gold ink', (
       tester,
     ) async {
-      // Arrange / Act
-      await tester.pumpWidget(_harness(selected: 0, onSelected: (_) {}));
+      // Arrange / Act: PureDark (its festival accent is already the gold).
+      await tester.pumpWidget(
+        _harness(
+          selected: 0,
+          onSelected: (_) {},
+          theme: AppTheme.pureDarkTheme,
+        ),
+      );
 
-      // Assert: the fill carries the accent hue as a wash, and the label/icon
-      // use the accent itself - a solid accent block would outshine the page
-      // behind the film.
-      final context = tester.element(find.byType(FloatingNavBar));
-      final accent = AppTheme.festivalAccent(context);
+      // Assert: gold #FFB74D ink on a subtle 12% gold wash — at 18% the
+      // same gold over the dark film read as a heavy brown block.
       final fill = _pillDecoration(tester, 0).color!;
-      expect(fill.withValues(alpha: 1), accent);
-      expect(fill.a, lessThan(0.5));
-      expect(_pillLabelColor(tester, 0), accent);
+      expect(fill.withValues(alpha: 1), AppTheme.moonDiscLightB);
+      expect(fill.a, moreOrLessEquals(0.12, epsilon: 0.01));
+      expect(_pillLabelColor(tester, 0), AppTheme.moonDiscLightB);
+
+      // Krishna uses its amethyst accent for the pill (gold is PureDark's
+      // language; gold on Krishna's indigo read as muddy brown).
+      await tester.pumpWidget(
+        _harness(
+          selected: 0,
+          onSelected: (_) {},
+          theme: AppTheme.krishnaTheme,
+        ),
+      );
+      // Pill fill/label animate between themes; let the transition finish.
+      await tester.pumpAndSettle();
+      final krishnaFill = _pillDecoration(tester, 0).color!;
+      expect(
+        krishnaFill.withValues(alpha: 1),
+        AppTheme.festivalAccentKrishna,
+      );
+      expect(krishnaFill.a, moreOrLessEquals(0.12, epsilon: 0.01));
+      expect(_pillLabelColor(tester, 0), AppTheme.festivalAccentKrishna);
+
+      // The Krishna capsule film also carries the surface hairline so its
+      // edge stays defined on the indigo page/cards.
+      final krishnaContext = tester.element(find.byType(FloatingNavBar));
+      final decoration = AppTheme.floatingOverlayDecoration(krishnaContext);
+      final border = decoration.border! as Border;
+      expect(border.top.color, AppTheme.krishnaSurfaceHairline);
     });
 
     testWidgets('high contrast keeps the solid accent and its on-ink', (
@@ -608,6 +666,73 @@ void main() {
       expect(shadows, hasLength(2));
       expect(shadows.every((shadow) => shadow.color.a < 0.5), isTrue);
     });
+
+    testWidgets(
+      'a masked background scrim dissolves content behind the capsule',
+      (tester) async {
+        // Arrange: a 24dp system bottom inset (gesture bar) on a 400x900
+        // surface, dark theme — the pages paint a diagonal gradient there,
+        // so a flat-colour fade would band against it.
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1;
+        tester.view.padding = const FakeViewPadding(bottom: 24);
+        tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          _harness(
+            selected: 0,
+            onSelected: (_) {},
+            theme: AppTheme.krishnaTheme,
+          ),
+        );
+
+        // Assert: the scrim is a full-screen layer (so the background
+        // gradient aligns pixel-for-pixel with the one the tabs paint),
+        // anchored to the screen bottom, revealed only by a vertical
+        // alpha mask that starts at the top of the capsule's reserve strip.
+        final scrim = find.byKey(FloatingNavBar.scrimKey);
+        expect(scrim, findsOneWidget);
+        expect(tester.getSize(scrim).height, 900);
+        final barRect = tester.getRect(find.byType(FloatingNavBar));
+        final scrimRect = tester.getRect(scrim);
+        expect(scrimRect.bottom, moreOrLessEquals(barRect.bottom, epsilon: 0.5));
+        expect(scrimRect.left, 0);
+        expect(scrimRect.right, barRect.right);
+
+        final mask = tester.widget<ShaderMask>(scrim);
+        expect(mask.blendMode, BlendMode.dstIn);
+        // Direction pinned: transparent above the fade line, opaque at the
+        // bottom. Reversed, the background copy covers the top of the
+        // screen and the bottom fade disappears.
+        final maskGradient = FloatingNavBar.scrimMaskGradient(0.87);
+        expect(maskGradient.colors, [Colors.transparent, Colors.white]);
+        expect(maskGradient.stops, [0.87, 1.0]);
+        expect(maskGradient.begin, Alignment.topCenter);
+        expect(maskGradient.end, Alignment.bottomCenter);
+
+        // The painted layer is the exact page background (diagonal gradient
+        // in Krishna), not a flat scaffold colour — that mismatch is what
+        // made the previous fade read as a band.
+        final decoration = tester
+            .widget<DecoratedBox>(
+              find.descendant(of: scrim, matching: find.byType(DecoratedBox)),
+            )
+            .decoration as BoxDecoration;
+        final gradient = decoration.gradient! as LinearGradient;
+        expect(gradient.begin, Alignment.topLeft);
+        expect(gradient.end, Alignment.bottomRight);
+        expect(gradient.colors, contains(const Color(0xFF16142A)));
+
+        // Behind the capsule and pointer-transparent: content scroll and
+        // the shell's bar swipe keep the hits they had.
+        final capsule = tester.getRect(find.byKey(FloatingNavBar.capsuleKey));
+        expect(capsule.bottom, greaterThan(scrimRect.top));
+        final ignorePointer = tester.widget<IgnorePointer>(
+          find.ancestor(of: scrim, matching: find.byType(IgnorePointer)).first,
+        );
+        expect(ignorePointer.ignoring, isTrue);
+      },
+    );
 
     testWidgets('high contrast drops the blur and the shadow', (tester) async {
       // Arrange / Act

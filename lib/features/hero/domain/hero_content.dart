@@ -136,6 +136,14 @@ List<HeroArtwork> heroArtworks(
 /// loading or when Bengali is not shown); [monthSystem] converts the masa
 /// name (Purnimant-correct); [useBengaliScript] selects Bengali script +
 /// digits for Bengali labels.
+///
+/// [liveRawTithi] is the fractional tithi at the current instant (today
+/// only, from `liveMoonPhaseProvider`). When present it drives the moon
+/// disc and the waxing/waning word, because [PanchangData.rawTithi] stays
+/// pinned at sunrise even after the label flips — sampling it on Dec 9
+/// 2026 painted a fully dark waning disc hours after exact new moon. The
+/// title still reads the (live) day label; browsed dates pass null and
+/// keep the sunrise fraction.
 HeroContent heroContentData({
   required PanchangData panchang,
   required AppLocalizations l10n,
@@ -147,14 +155,22 @@ HeroContent heroContentData({
   required bool isToday,
   FestivalRegion region = FestivalRegion.all,
   String locale = 'en',
+  double? liveRawTithi,
 }) {
-  final isShukla = panchang.isShukla;
+  final liveFraction = liveRawTithi == null
+      ? null
+      : MoonPhaseService.illuminationFractionForRawTithi(liveRawTithi);
+  final isShukla = liveFraction != null
+      ? MoonPhaseService.isWaxingForRawTithi(liveRawTithi!)
+      : panchang.isShukla;
 
-  final illumination = MoonPhaseService.illuminationFractionForDay(
-    tithiNumber: panchang.tithiNumber,
-    isShukla: isShukla,
-    rawTithi: panchang.rawTithi,
-  );
+  final illumination =
+      liveFraction ??
+      MoonPhaseService.illuminationFractionForDay(
+        tithiNumber: panchang.tithiNumber,
+        isShukla: panchang.isShukla,
+        rawTithi: panchang.rawTithi,
+      );
   // One decimal, matching the Moon Phases screen's
   // 'Illumination: x.x%' exactly (same inputs, same formatting).
   final illuminationPct = (illumination * 100).toStringAsFixed(1);

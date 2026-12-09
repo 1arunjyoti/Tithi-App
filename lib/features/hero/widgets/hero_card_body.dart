@@ -9,6 +9,7 @@ import '../../../l10n/app_localizations_en.dart';
 import '../../../models/panchang_data.dart';
 import '../../../providers/calendar_provider.dart';
 import '../../../providers/locale_provider.dart';
+import '../../../services/moon_phase_service.dart';
 import '../../../theme/app_metrics.dart';
 import '../../../theme/app_motion.dart';
 import '../../../theme/app_theme.dart';
@@ -64,6 +65,13 @@ class HeroBody extends ConsumerWidget {
     final heroAccent = AppTheme.homeHeroAccent(context);
     final onHero = AppTheme.homeHeroForeground(context);
 
+    // Today only: the disc follows the instantaneous phase (boundary- and
+    // tick-refreshed), not the sunrise fraction pinned in the day record.
+    // Browsed dates never watch it, so its timer stays dormant there.
+    final liveRawTithi = isToday
+        ? ref.watch(liveMoonPhaseProvider).valueOrNull?.rawTithi
+        : null;
+
     final content = heroContentData(
       panchang: panchang,
       l10n: l10n,
@@ -76,6 +84,7 @@ class HeroBody extends ConsumerWidget {
       isToday: isToday,
       region: ref.watch(festivalRegionProvider),
       locale: resolveAppLocale(ref.watch(localeProvider)).languageCode,
+      liveRawTithi: liveRawTithi,
     );
 
     // Display title: larger than the old 22/600, tighter tracking and a

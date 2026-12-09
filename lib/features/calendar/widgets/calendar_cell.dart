@@ -155,15 +155,19 @@ class CalendarCell extends StatelessWidget {
                 ),
               ),
               if (detail != null)
+                // Corner-anchored top-right, clear of the centered primary
+                // numeral so the two numbers never collide; tabular figures
+                // keep the small secondary digits aligned cell to cell.
                 Positioned(
                   top: 4,
-                  left: 6,
+                  right: 6,
                   child: Text(
                     detail,
                     style: TextStyle(
                       color: secondaryColor,
                       fontSize: AppTypography.sizeMicro,
                       fontWeight: AppTypography.medium,
+                      fontFeatures: AppTypography.tabularFigures,
                     ),
                   ),
                 ),

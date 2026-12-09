@@ -12,6 +12,7 @@ import 'package:tithi/providers/calendar_provider.dart';
 import 'package:tithi/providers/locale_provider.dart';
 import 'package:tithi/providers/location_provider.dart';
 import 'package:tithi/providers/panchang_provider.dart';
+import 'package:tithi/services/moon_phase_service.dart';
 import 'package:tithi/services/storage_service.dart';
 import 'package:tithi/core/anim/press_scale.dart';
 import 'package:tithi/features/hero/widgets/artwork_window.dart';
@@ -179,6 +180,12 @@ void main() {
           cityNameProvider.overrideWithValue(AsyncValue.data(city)),
           ...extraOverrides,
           accessibilityProvider.overrideWith(_NoHapticsNotifier.new),
+          // Today views watch the instantaneous phase; keep it inert here
+          // (no native ephemeris under host tests).
+          liveMoonPhaseProvider.overrideWith(
+            (ref) async =>
+                (fraction: 0.4, isWaxing: true, rawTithi: 7.0),
+          ),
           tithiTimingsProvider.overrideWith(
             (ref, arg) async => (
               start: DateTime(2026, 9, 14, 5, 39),

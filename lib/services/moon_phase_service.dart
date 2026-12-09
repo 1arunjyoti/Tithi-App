@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'panchang_service.dart';
+import '../providers/calendar_provider.dart';
 import '../providers/panchang_provider.dart';
 import '../core/location/location_defaults.dart';
 
@@ -8,6 +9,48 @@ import '../core/location/location_defaults.dart';
 final moonPhaseServiceProvider = Provider<MoonPhaseService>((ref) {
   return MoonPhaseService(ref.watch(panchangServiceProvider));
 });
+
+/// Instantaneous moon phase at `liveNowProvider` (fractional tithi of the
+/// current instant), for the hero card and the Moon Phases screen when they
+/// show today.
+///
+/// This is deliberately NOT the day record's sunrise fraction: a sunrise
+/// sampled just before the new-moon wrap (raw 30.99 on Dec 9 2026) froze the
+/// disc fully dark all day while the live label already read Waxing
+/// Pratipada. Refresh follows the label's existing liveness model — no
+/// polling timer of its own: recomputed on tithi-boundary ticks (the tick's
+/// `_arm` refreshes `liveNowProvider` before flipping), on entry, at
+/// midnight rollover, and on resume. Between boundaries the disc holds the
+/// boundary-instant fraction, stale by at most one tithi (~3.3%). Throws on
+/// a garbage ephemeris value so widgets fall back to the day record's
+/// sunrise fraction instead of painting nonsense.
+final liveMoonPhaseProvider =
+    FutureProvider.autoDispose<
+      ({double fraction, bool isWaxing, double rawTithi})
+    >((ref) async {
+      ref.watch(liveTithiTickProvider);
+      ref.watch(todayDateProvider);
+      await ref.watch(panchangInitProvider.future);
+      final service = ref.watch(panchangServiceProvider);
+      final solar = ref.watch(resolvedSolarContextProvider);
+      final now = ref.watch(liveNowProvider);
+      final rawTithi = await service.calculateTithi(
+        now,
+        latitude: solar.latitude,
+        longitude: solar.longitude,
+      );
+      final fraction = MoonPhaseService.illuminationFractionForRawTithi(
+        rawTithi,
+      );
+      if (fraction == null) {
+        throw StateError('Live tithi out of range: $rawTithi');
+      }
+      return (
+        fraction: fraction,
+        isWaxing: MoonPhaseService.isWaxingForRawTithi(rawTithi),
+        rawTithi: rawTithi,
+      );
+    });
 
 /// Data class representing moon phase information
 class MoonPhaseData {
@@ -295,15 +338,36 @@ class MoonPhaseService {
     required bool isShukla,
     double? rawTithi,
   }) {
-    final normalized = _normalizeRawTithi(rawTithi);
-    if (normalized != null) {
-      return (illuminationForTithi(normalized) / 100.0).clamp(0.0, 1.0);
+    if (rawTithi != null) {
+      final fraction = illuminationFractionForRawTithi(rawTithi);
+      if (fraction != null) return fraction;
     }
     // Mid-tithi estimate: symmetric across the 31.0 minimum
     // (Krishna 15 and Shukla 1 both read 3.3%).
     final continuous =
         (isShukla ? tithiNumber : 15 + tithiNumber).toDouble() + 0.5;
     return (illuminationForTithi(continuous) / 100.0).clamp(0.0, 1.0);
+  }
+
+  /// Lit fraction 0.0-1.0 for an instantaneous fractional tithi (the value
+  /// `calculateTithi(now)` returns), or null when it is missing/garbage.
+  /// Unlike [illuminationFractionForDay] this takes no day record: the
+  /// caller evaluated the ephemeris at the instant being painted, so the
+  /// result is live rather than pinned to sunrise.
+  static double? illuminationFractionForRawTithi(double rawTithi) {
+    final normalized = _normalizeRawTithi(rawTithi);
+    if (normalized == null) return null;
+    return (illuminationForTithi(normalized) / 100.0).clamp(0.0, 1.0);
+  }
+
+  /// Waxing side of an instantaneous fractional tithi: the [1, 16] stretch
+  /// (up to the exact Purnima peak) waxes, the rest wanes. Garbage input
+  /// defaults to waxing; callers that paint from this alone should gate on
+  /// [illuminationFractionForRawTithi] being non-null first.
+  static bool isWaxingForRawTithi(double rawTithi) {
+    final normalized = _normalizeRawTithi(rawTithi);
+    if (normalized == null) return true;
+    return normalized <= 16.0;
   }
 
   /// Normalizes a fractional sunrise tithi into [1, 31]. A raw value in

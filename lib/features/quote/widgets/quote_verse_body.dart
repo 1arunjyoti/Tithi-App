@@ -160,7 +160,7 @@ class _FestivalChip extends StatelessWidget {
               l10n?.chosenForFestival(name) ?? 'Chosen for $name',
               overflow: TextOverflow.ellipsis,
               style: context.textTheme.labelSmall?.copyWith(
-                color: accent,
+                color: AppTheme.festivalAccentText(context),
                 fontWeight: AppTypography.bold,
               ),
             ),
@@ -198,7 +198,7 @@ class _SourceLine extends StatelessWidget {
             '— $source',
             textAlign: TextAlign.center,
             style: context.textTheme.labelMedium?.copyWith(
-              color: accent,
+              color: AppTheme.festivalAccentText(context),
               fontWeight: AppTypography.bold,
             ),
           ),
