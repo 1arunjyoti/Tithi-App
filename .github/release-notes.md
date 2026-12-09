@@ -1,4 +1,6 @@
-# Tithi 0.9.16+45
+# Tithi 0.9.25+54
 
-- Fix: Highlighted rows on the Festivals & Events card keep their spacing
-- Rash Purnima matches Kartika Purnima
+- Fix: Moon disc follows the live instant, not the sunrise sample
+- Amavasya/Purnima markers keep one day on the home card
+- Calendar secondary numeral corner-anchored top-right
+- New: Fade scrim under the floating nav pill
