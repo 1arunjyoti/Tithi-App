@@ -57,12 +57,12 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.47.4
+          flutter-version: 3.50.1
           channel: stable
           cache: true
 
       # The SDK pin is part of the contract (pubspec.yaml declares
-      # `sdk: ^3.13.0`, `flutter: >=3.47.0`); printing it makes a mismatch name
+      # `sdk: ^3.14.0`, `flutter: >=3.50.1`); printing it makes a mismatch name
       # the SDK instead of a transitive package.
       - name: Print toolchain versions
         run: flutter --version
@@ -260,7 +260,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.47.4
+          flutter-version: 3.50.1
           channel: stable
           cache: true
 

@@ -16,7 +16,7 @@ verification fails with a binary diff.
 | Input | Upstream (`.github/workflows/ci.yml`, release-build job) | F-Droid recipe |
 |---|---|---|
 | Checkout path | GitHub default `/home/runner/work/Tithi-App/Tithi-App` | Recipe moves the clone to the same path |
-| Flutter | `3.47.4` stable (flutter-action) | srclib pinned by extracting `flutter-version:` from `ci.yml`, symlinked at `/home/vagrant/build/srclib/flutter` upstream |
+| Flutter | `3.50.1` stable (flutter-action) | srclib pinned by extracting `flutter-version:` from `ci.yml`, symlinked at `/home/vagrant/build/srclib/flutter` upstream |
 | JDK (build JVM) | Temurin 21 (`setup-java`) | Debian JDK 21 via `update-alternatives` in `prebuild:` |
 | Android SDK home | Symlinked to `/opt/android-sdk` | Buildserver default `/opt/android-sdk` |
 | NDKs | Flutter's provisioned NDK + jyotish's pinned `28.2.13676358` | Same two versions installed in `prebuild:` |

@@ -37,6 +37,9 @@
     public static ** valueOf(java.lang.String);
 }
 
-# Google Play Services / Play Core (Fixes missing class error in release build)
--dontwarn com.google.android.play.core.tasks.**
--keep class com.google.android.play.core.tasks.** { *; }
+# Google Play Core: the Flutter engine classes kept above
+# (FlutterPlayStoreSplitApplication, PlayStoreDeferredComponentManager)
+# reference Play Core, but the proprietary play-core libraries are not
+# depended on. Deferred components are never enabled, so those classes are
+# never loaded at runtime; suppress R8's missing-class errors for them.
+-dontwarn com.google.android.play.core.**

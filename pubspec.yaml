@@ -3,11 +3,12 @@ description: "A new Flutter project."
 publish_to: "none"
 version: 0.9.26+55
 environment:
-  # `material_ui` (and the rest of the lock) already requires Dart 3.13 and
-  # Flutter 3.47; declaring less than that only pushes the failure into a
-  # transitive package's error message.
-  sdk: ^3.13.0
-  flutter: ">=3.47.0"
+  # Pinned to the Flutter version used locally, in CI, and by the F-Droid
+  # reproducible-build recipe (see .fvmrc). SDK-pinned packages (e.g.
+  # test_api via flutter_test) differ between Flutter versions, so a
+  # lockfile generated under another SDK fails --enforce-lockfile in CI.
+  sdk: ^3.14.0
+  flutter: ">=3.50.1"
 
 dependencies:
   flutter:
