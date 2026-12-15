@@ -17,6 +17,13 @@ Format:
 - <key behaviour or constraint>
 - <where it lives: files / services / providers>
 ```
+## 2026-12-16 - 0.9.28+57
+
+### Remove Google Play Core classes from the APK
+
+- F-Droid's `check apk` scanner flagged proprietary `com.google.android.play.core.*` (split-install/deferred-components) type references pulled in by Flutter's embedding. The app uses no deferred components and its Application class is plain `android.app.Application`, so exclude the whole `com.google.android.play` group in `android/app/build.gradle.kts` and narrow the ProGuard keeps (no blanket `io.flutter.**` keep pinning `PlayStoreDeferredComponentManager`); R8 then shrinks the unused classes away. Verified: release dex has zero Play Core type references, FlutterJNI intact.
+- Regression: `test/no_play_core_dependency_test.dart` pins the Gradle exclusion and narrowed keeps.
+
 ## 2026-12-15 - 0.9.27+56
 
 ### Remove in-app updater

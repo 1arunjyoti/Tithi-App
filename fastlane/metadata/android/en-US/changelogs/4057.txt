@@ -1,0 +1,1 @@
+0.9.28: Removes embedded Google Play Core split-install classes (unused Flutter deferred-component stubs) flagged by F-Droid's APK scanner. No functional changes — still no Google Play Services and no in-app updater.
