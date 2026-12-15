@@ -18,8 +18,8 @@ name: CI
 # e.g. v0.9.10+42--release. Ordinary pushes, PRs and tags without the marker
 # do not trigger CI. The marker is stripped wherever a version is derived
 # from the tag, and the GitHub release is published under the clean
-# `vX.Y.Z+N` tag the in-app updater parses: a marker left in `tag_name`
-# would read as build 0 and silently suppress every update.
+# `vX.Y.Z+N` tag that the F-Droid recipe and manual downloaders expect:
+# a marker left in the published tag would break version matching.
 #
 # Cheap release gates run in the first job, before any signed build: the tag
 # must match pubspec.yaml, `+N` must be higher than every published release,
@@ -78,9 +78,9 @@ jobs:
             exit 1
           fi
 
-      # Android refuses to install a lower versionCode and the updater compares
-      # `+N`, so a re-tag with a stale build number publishes a downgrade no
-      # device accepts. Drafts are ignored: they were never offered to an app.
+      # Android refuses to install a lower versionCode, so a re-tag with a
+      # stale build number publishes a downgrade no device accepts.
+      # Drafts are ignored: they were never offered to an app.
       - name: Check build number is higher than every published release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -445,7 +445,7 @@ jobs:
     needs: release-build
     # The workflow only runs on pushed tags containing --release, but the
     # release is published under the clean `vX.Y.Z+N` tag (see the publish
-    # step), because the in-app updater parses build numbers out of `tag_name`.
+    # step) that the F-Droid recipe's binary URLs and version checks expect.
     permissions:
       contents: write
     steps:
@@ -471,10 +471,9 @@ jobs:
         run: |
           set -euo pipefail
           # Publish under the clean tag, not the `--release` trigger tag:
-          # AppUpdateService reads `tag_name` and parses the `+N` build number,
-          # so a marker tag would read as build 0 and no app would ever be
-          # offered the update. `--target` creates the clean tag on the commit
-          # this run built and tested.
+          # the F-Droid recipe's literal binary URLs and UpdateCheckData
+          # expect the clean `vX.Y.Z+N` form. `--target` creates the clean
+          # tag on the commit this run built and tested.
           tag="${GITHUB_REF_NAME%--release*}"
           if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+[+][0-9]+$ ]]; then
             echo "::error::Refusing to publish with tag '$tag'; expected vX.Y.Z+N."

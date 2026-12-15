@@ -84,11 +84,6 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        // Flutter's --split-per-abi offsets each output's versionCode by
-        // abiIndex * 1000, but the in-app updater must compare against the
-        // base +N in the GitHub release tag. Publish the pre-offset value in
-        // manifest meta-data so Kotlin can expose it over the update channel.
-        manifestPlaceholders["baseBuildNumber"] = flutter.versionCode.toString()
     }
 
     signingConfigs {
@@ -138,8 +133,7 @@ androidComponents {
         // Set the id on the variant itself instead of using build-type
         // applicationIdSuffix: Flutter copies app build types onto plugin
         // library modules with initWith(), and suffixes are invalid there.
-        // The manifest's ${applicationId} placeholder (FileProvider authority)
-        // follows this value; the Kotlin namespace stays `app.tithi.pro`.
+        // The Kotlin namespace stays `app.tithi.pro`.
         when (variant.name) {
             "debug" -> variant.applicationId.set("$baseApplicationId.debug")
             "profile" -> variant.applicationId.set("$baseApplicationId.profile")

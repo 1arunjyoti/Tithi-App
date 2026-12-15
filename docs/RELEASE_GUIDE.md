@@ -3,35 +3,29 @@
 Everything you need to remember when cutting a build of Tithi, with a
 checklist to run before (and after) every release.
 
-The in-app updater is the reason most of these rules exist. It talks to
-the GitHub Releases API, so how you tag and name your assets directly
-determines whether users can update — and whether the update they get is
-the one you intended.
+There is no in-app updater: F-Droid, Google Play, or a manually downloaded
+GitHub release APK delivers updates. How you tag and name your assets
+still directly determines whether users can upgrade — and whether the
+upgrade they get is the one you intended.
 
 ---
 
-## How the updater decides what to offer
+## How updates reach users
 
 Worth knowing once, because every rule below follows from it:
 
-1. The app calls `GET /repos/1arunjyoti/Tithi-App/releases/latest`.
-   That endpoint returns only the **latest published, non-draft,
-   non-prerelease** release. Drafts and pre-releases are invisible to it.
-2. It reads the tag (`v0.6.0+6` → version `0.6.0+6`) and compares it with
-   the installed app's `versionName` + `versionCode`.
-3. An update is offered only when **both** are true:
-   - the release's `+N` build number is **strictly higher**, and
-   - its `major.minor.patch` is not older.
-4. The build number is Android's `versionCode`. Android refuses to install
-   an APK whose `versionCode` is not higher than the installed one, so
-   anything else would end in a failed install.
-5. It downloads the first asset ending in `.apk`, preferring one named
-   `*-release.apk`, then verifies the size and GitHub's published
-   SHA-256 before handing it to the installer.
+1. The app never checks for updates, downloads APKs, or requests package
+   installation. F-Droid's reproducible-build recipe verifies and offers
+   each release; GitHub users install the matching release asset manually.
+2. Android refuses to install an APK whose `versionCode` is not higher
+   than the installed one, so the `+N` build number must always increase.
+3. Publish **both** ABI assets (`arm64-v8a` and `x86_64`) with the same
+   signing key, and keep version names monotonic so the latest published
+   release is always the intended upgrade.
 
 Consequences: **the build number must always increase**, version names
-must never go backwards, and the release asset must be the real release
-APK.
+must never go backwards, and the release assets must be the real release
+APKs.
 
 ---
 
@@ -58,8 +52,6 @@ APK.
       `TITHI_RELEASE_STORE_FILE` / `_STORE_PASSWORD` / `_KEY_ALIAS` /
       `_KEY_PASSWORD` are set
 - [ ] Working on the commit you intend to ship (`git status` clean)
-- [ ] Repository is **public**, or `UPDATE_REPO` is baked in via
-      `--dart-define=UPDATE_REPO=owner/repo` (see below)
 
 ### Build
 
@@ -153,13 +145,11 @@ Constraints:
 
 - [ ] Open the release page and confirm the asset finished uploading
       (GitHub shows a digest once complete)
-- [ ] On a device running the **previous** release: About → Check for
-      updates → the new version is offered
-- [ ] Download → progress bar completes → Install opens the system
-      installer → the app updates and reports the new version after
-      restart
-- [ ] Grant "install unknown apps" when prompted; the app walks you to
-      the right settings screen and the APK does not need re-downloading
+- [ ] On a device running the **previous** release: download the new
+      APK from the release (or update via F-Droid), install it over the
+      old build, and confirm the app reports the new version after restart
+- [ ] There is no in-app updater by design; never document or test a
+      self-update flow
 
 ---
 
@@ -167,10 +157,10 @@ Constraints:
 
 | Rule | Why |
 | --- | --- |
-| `+N` must always increase | Android's `versionCode` gate; also how the app detects updates |
-| Never reset `+N` to 1 | A release tagged `v0.6.0+1` after `0.5.0+5` is **never offered** (build 1 is not higher than 5) |
-| Version name must not go backwards | `/releases/latest` returns the most *recently published* release. Publishing `0.5.1+7` after `0.6.0+6` leaves everyone on 0.6.0 stranded with no future updates |
-| Tag must include `+N` | The build number is parsed out of the tag |
+| `+N` must always increase | Android's `versionCode` gate; stores/F-Droid only offer higher codes |
+| Never reset `+N` to 1 | A release tagged `v0.6.0+1` after `0.5.0+5` is a downgrade Android and stores reject (build 1 is not higher than 5) |
+| Version name must not go backwards | `/releases/latest` returns the most *recently published* release; publishing `0.5.1+7` after `0.6.0+6` strands manual downloaders on 0.6.0 |
+| Tag must include `+N` | The F-Droid recipe and release gates parse/match the monotonic build number |
 | Asset name must end `-release.apk` | Preferred over other `.apk` assets (avoids installing a staging/debug build) |
 | One signing key, forever | A differently-signed APK fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` |
 
@@ -179,38 +169,32 @@ to keep `+N` monotonic.
 
 ---
 
-## Configuring the update source
+## Updates
 
-Defaults to `1arunjyoti/Tithi-App`, compiled into
-`AppUpdateConfig` (`lib/services/app_update_service.dart`). To point a
-build somewhere else without a code change:
+There is **no in-app updater**. Do not re-add GitHub-release checking,
+APK downloading, or package installing to the app: F-Droid policy forbids
+self-updates that bypass store checks, and the app declares no
+`REQUEST_INSTALL_PACKAGES` permission (`test/no_in_app_updater_test.dart`
+pins this).
 
-```powershell
-.\build_release.ps1 -FlutterArgs @('--dart-define=UPDATE_REPO=owner/repo')
-```
+Updates are handled by the distribution channel the user installed from:
 
-(Add `-NoBump` if this is a rebuild of an already-bumped `+N`; see the
-flag table above.)
+- **F-Droid:** F-Droid offers and installs the next reproducible build.
+- **GitHub:** users manually download the matching `-release.apk` asset
+  for their ABI and install it over the existing build (same signing key).
+- **Google Play (if ever published):** Play offers the update; keep the
+  Play `versionCode` on the same rising counter as `+N`.
 
-If you ever rename or transfer the repository, either ship a build with
-the new `UPDATE_REPO` or every install silently stops finding updates
-(the app reports the repository could not be found).
-
-The repository must be **public**. A private repo's releases return 404
-to an unauthenticated client. If the code must stay private, publish the
-APKs to a separate public releases repo and point `UPDATE_REPO` at it.
+If you rename or transfer the GitHub repository, update the release page
+links and the F-Droid recipe `binary:`/`SourceCode:` URLs — installed
+apps no longer look anything up at runtime.
 
 ---
 
 ## Google Play notes
 
-- `REQUEST_INSTALL_PACKAGES` is a **Play-restricted permission**. It is
-  fine for FOSS/sideload distribution, but publishing on Play requires a
-  declaration and justification, and can trigger policy review.
 - Keep the Play `versionCode` and the GitHub build number on the same
-  rising counter, otherwise Play users can never self-update.
-- Play installs use the Play updater (`app-update` dependency), not this
-  one, so the GitHub release is only a fallback for them.
+  rising counter, otherwise Play users can never upgrade in place.
 
 ---
 
@@ -232,30 +216,16 @@ which loses their data.
 
 | Symptom | Likely cause |
 | --- | --- |
-| "You're up to date" but a release exists | Release is a draft, a pre-release, or not the most recently published one. Also check the tag matches `pubspec.yaml` |
-| "You're up to date" on a build you expect to be older | `+N` was reset or is not higher than the installed build |
-| Update never appears after publishing | Tag lacks `+N`, or the build number is not higher than the installed one |
 | Install fails / "app not installed" | Different signing key, or a build number lower than the installed one |
 | "This release has no APK attached" | No `.apk` asset on the release, or no asset matches this device's ABI |
 | "…has no APK for this device" | The release only carries another ABI (e.g. arm64 only, checked from x86_64). Publish both ABI assets or a universal APK |
 | Installs the wrong APK | An asset name lost its ABI token, so it is treated as universal; or a staging/debug `.apk` was attached instead of a `-release.apk` |
-| Progress bar freezes | Connection stalled with no data for 60s; the download aborts and can be retried |
-| "GitHub is temporarily rate limiting" | Unauthenticated API limit is 60/hour per IP, and carrier NAT shares one IP across many users. Wait a few minutes |
-| "The update repository could not be found" | Repo renamed, moved, or made private |
-| "failed its integrity check" | Download was corrupted or the asset was re-uploaded under the same name; retry |
-| Nothing happens when tapping Check twice | Intentional: repeat checks are throttled for 2 minutes. The refresh icon on the About card always forces a fresh check |
-| Cancelled download leaves no file | Intentional: the partial file is deleted so it can never be mistaken for a complete download |
+| Download was corrupted | Re-download the asset; GitHub shows a SHA-256 digest on the release page to compare against |
 
 ---
 
 ## Reference
 
-- Updater service: `lib/services/app_update_service.dart`
-- State machine: `lib/providers/app_update_provider.dart`
-- UI: `lib/features/settings/widgets/app_update_settings.dart`
-- File + installer layer: `lib/services/app_update/`
-- Native installer: `android/app/src/main/kotlin/app/tithi/pro/MainActivity.kt`
+- No in-app updater (by design): `test/no_in_app_updater_test.dart`
+- Native activity (edge-to-edge only): `android/app/src/main/kotlin/app/tithi/pro/MainActivity.kt`
 - Release build: `build_release.ps1`, `android/app/build.gradle.kts`
-- Update tests: `test/app_update_service_test.dart`,
-  `test/app_update_notifier_test.dart`, `test/app_update_card_test.dart`,
-  `test/app_update_file_test.dart`

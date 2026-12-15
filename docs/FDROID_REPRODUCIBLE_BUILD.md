@@ -112,15 +112,22 @@ Verification passing does **not** make the app includable. Resolved in source:
 and F-Droid APKs no longer link `play-services-location`. The v0.9.26 recipe
 pins the vendored-fork commit `b3f7eda…`, with no inline geolocator patch.
 
-Still open from the F-Droid dependency/behaviour audit:
+Decisions taken for inclusion:
 
-- The GitHub in-app updater + `REQUEST_INSTALL_PACKAGES` behaviour needs
-  an F-Droid-side decision (hide in an fdroid flavor).
-- Online-first Nominatim reverse geocoding, place search, and OSM tiles
-  need an opt-in/offline-first decision and likely a `Tracking` flag.
+- The GitHub in-app updater and `REQUEST_INSTALL_PACKAGES` were removed at
+  source level (no update service/UI, install channel, FileProvider, or
+  permission); updates now come from the distribution channel. The pinned
+  v0.9.26 recipe still builds `b3f7eda…`, which predates that removal, so
+  fdroiddata submission needs a re-cut release from a post-removal commit
+  before this blocker is actually cleared for users.
+- Online-first Nominatim reverse geocoding, place search, and OSM tiles stay
+  unchanged and are disclosed with `AntiFeatures: Tracking` in the recipe.
+  Coordinates/queries can be shared with OpenStreetMap services.
 - `fastlane/metadata/android/en-US/` in this repo does not exist yet;
   asset licences (festival art, `.se1` data, geojson) still need their
   audit documented.
 
-Reproducible verification will pass with all of the above present — they
-are inclusion-policy issues, not build-identity issues.
+Reproducible verification passes with the `Tracking` behaviour present —
+it is an inclusion-policy disclosure, not a build-identity issue. The
+updater removal, by contrast, changes APK bytes and therefore needs a new
+release + recipe bump.

@@ -21,7 +21,6 @@ import '../features/settings/widgets/language_display_settings.dart';
 import '../features/settings/widgets/calendar_settings.dart';
 import '../features/settings/widgets/region_settings.dart';
 import '../features/settings/widgets/accessibility_settings.dart';
-import '../features/settings/widgets/app_update_settings.dart';
 import '../features/settings/widgets/data_settings.dart';
 import '../features/ai/widgets/ai_section.dart';
 import 'home_cards_screen.dart';
@@ -136,10 +135,6 @@ class SettingsScreen extends ConsumerWidget {
 
               SettingsSectionHeader(l10n?.aiAssistSection ?? 'AI ASSIST'),
               const SettingsGroupCard(children: [AiSection()]),
-              const SizedBox(height: AppSpacing.s32),
-
-              SettingsSectionHeader(l10n?.about ?? 'ABOUT'),
-              const SettingsGroupCard(children: [CheckForUpdatesTile()]),
               const SizedBox(height: AppSpacing.s32),
               Center(
                 child: Text(

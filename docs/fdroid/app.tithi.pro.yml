@@ -10,17 +10,23 @@
 # APKs via apksigner), version codes 2055/4055 verified against the APKs.
 #
 # Still TODO before submitting to fdroiddata:
-#   - Remove the anti-feature blockers in the runbook (in-app updater,
-#     online-first geocoding decisions) — reproducible verification alone
-#     does not make the app includable.
+#   - fastlane/metadata/android/en-US/ does not exist yet.
 #   - binary: URLs are literal because %c expands to the FINAL split-ABI
 #     versionCode (2055/4055), while GitHub release tags end in +55. That
 #     also forces AutoUpdateMode: None — bump these blocks by hand each
 #     release (versionName, final codes, commit SHA, literal binary URLs).
+#
+# AntiFeatures: the app is online-first for Nominatim reverse geocoding and
+# place search and loads public OSM tiles in the location picker, so
+# coordinates/queries and approximate map viewports may be shared with
+# OpenStreetMap services. The in-app GitHub updater was removed at source
+# level (no REQUEST_INSTALL_PACKAGES) for releases after v0.9.26+55.
 
 Categories:
   - Calendar & Agenda
 License: AGPL-3.0-only
+AntiFeatures:
+  - Tracking
 AuthorName: Arun
 AuthorEmail: arjdevnet@gmail.com
 AuthorWebSite: https://github.com/1arunjyoti

@@ -7,7 +7,6 @@ import '../core/feedback/app_messages.dart';
 import '../core/location/timezone_resolver.dart';
 import '../core/navigation/haptic_back_button.dart';
 import '../providers/version_provider.dart';
-import '../features/settings/widgets/app_update_settings.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_metrics.dart';
 import '../theme/app_typography.dart';
@@ -38,8 +37,6 @@ class AboutScreen extends ConsumerWidget {
           ),
           children: [
             _AboutHeroCard(versionAsync: versionAsync),
-            const SizedBox(height: AppSpacing.s20),
-            const AppUpdateCard(),
             const SizedBox(height: AppSpacing.s20),
             _AboutSectionCard(
               icon: Icons.auto_awesome_rounded,

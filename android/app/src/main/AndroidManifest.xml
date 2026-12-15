@@ -7,11 +7,8 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     
-    <!-- Internet permission for reverse geocoding and release downloads -->
+    <!-- Internet permission for reverse geocoding, place search and map tiles -->
     <uses-permission android:name="android.permission.INTERNET" />
-
-    <!-- In-app updates: sideloading release APKs fetched from GitHub releases -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     
     <!-- Notification permissions -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -174,30 +171,12 @@
             </intent-filter>
         </receiver>
         
-        <!-- Base +N from pubspec.yaml, filled by Gradle from flutter.versionCode
-             before Flutter's split-ABI versionCode offset. MainActivity reads it
-             for the updater so an arm64 2043 build still compares as +43. -->
-        <meta-data
-            android:name="baseBuildNumber"
-            android:value="${baseBuildNumber}" />
-
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
 
-        <!-- FileProvider for sharing downloaded update APKs with the
-             Android package installer (see res/xml/filepaths.xml) -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/filepaths" />
-        </provider>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

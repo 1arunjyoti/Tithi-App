@@ -290,9 +290,6 @@ lib/
 |---|---|
 | `services/location_service.dart` | GPS, permission flow, Nominatim reverse geocode, persisted place (**large**). |
 | `services/notification_service.dart` | Notification facade over `core/notifications` (**large**). |
-| `services/app_update_service.dart` | GitHub Releases check/download/SHA-256/install (**large**). |
-| `services/app_update/app_update_file.dart` | Streamed APK download. |
-| `services/app_update/update_apk_name.dart` | APK naming contract. |
 | `services/storage_service.dart` | Hive box orchestration, reset flows. |
 | `services/share_service.dart` / `share_file/share_file.dart` | Share images/text; temp/documents file helpers. |
 | `services/shloka_service.dart` | Shloka loading from `assets/data/shlokas.json`. |
@@ -302,7 +299,7 @@ lib/
 
 ## App-wide providers
 
-`accessibility_provider`, `app_update_provider`, `calendar_provider`,
+`accessibility_provider`, `calendar_provider`,
 `festival_provider`, `home_cards_visibility_provider`, `home_widget_provider`,
 `locale_provider`, `location_provider`, `notification_provider`,
 `panchang_provider`, `planetary_view_provider`,
