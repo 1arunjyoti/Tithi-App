@@ -46,8 +46,8 @@ Hard rules that follow from this:
 
 ## Metadata quirks specific to Tithi
 
-- `binary:` URLs are **literal** (`.../download/v0.9.26+55/tithi-arm64-v8a-release.apk`).
-  `%c` expands to the final split-ABI code (`2055`/`4055`), not the `+55` in the
+- `binary:` URLs are **literal** (`.../download/v0.9.27+56/tithi-arm64-v8a-release.apk`).
+  `%c` expands to the final split-ABI code (`2056`/`4056`), not the `+56` in the
   GitHub tag, so templating cannot express our tag scheme.
 - For the same reason `AutoUpdateMode: None`: every release needs a manual
   fdroiddata metadata bump (two new build blocks, `CurrentVersion*`).
@@ -56,10 +56,11 @@ Hard rules that follow from this:
   same commit the `--release` workflow built, so `%ct` — and therefore
   `SOURCE_DATE_EPOCH` — agrees on both sides.
 - If assets are re-cut under an existing version tag, the recipe `commit:`
-  must point to the `--release` tag commit that built them (v0.9.26+55 assets
-  were rebuilt from `b3f7eda…`), and the clean `vX.Y.Z+N` tag should be moved
-  to that same commit. The public tag was left on the old `b3a395c…` commit
-  when the release was refreshed, so this recipe pins `b3f7eda…` explicitly.
+  must point to the `--release` tag commit that built them (the v0.9.26+55
+  assets were rebuilt from `b3f7eda…`), and the clean `vX.Y.Z+N` tag should
+  be moved to that same commit. Normal releases need no such move: the
+  publish job creates the clean tag on the built commit (v0.9.27+56 pins
+  `4526e35…` on both tags).
 
 ## One-time setup
 
@@ -76,9 +77,9 @@ Hard rules that follow from this:
    reproducible builds, losing this key means F-Droid users cannot update
    in place ever again.
 2. Fill the `TODO`s in `docs/fdroid/app.tithi.pro.yml` (author, commit
-   SHAs, fingerprint). Done for v0.9.26+55: commit `b3f7eda…`, certificate
+   SHAs, fingerprint). Done for v0.9.27+56: commit `4526e35…`, certificate
    `ed9bbe89c927cfe735f02a4cb1eba34d38cb43b63740629c8ae78d5d6a916080`,
-   codes 2055/4055 verified against the published APKs' badging.
+   codes 2056/4056 verified against the published APKs' badging.
 3. Copy it to `metadata/app.tithi.pro.yml` in a fork of
    `gitlab.com/fdroid/fdroiddata`; run `fdroid lint` and
    `fdroid rewritemeta`; push and let the fdroiddata CI pipelines build it.
@@ -109,17 +110,17 @@ Hard rules that follow from this:
 Verification passing does **not** make the app includable. Resolved in source:
 `geolocator_android` is now a vendored GMS-free fork at
 `packages/geolocator_android` (wired via `dependency_overrides`), so release
-and F-Droid APKs no longer link `play-services-location`. The v0.9.26 recipe
-pins the vendored-fork commit `b3f7eda…`, with no inline geolocator patch.
+and F-Droid APKs no longer link `play-services-location`. The v0.9.27 recipe
+pins commit `4526e35…`, which contains the vendored fork; no inline
+geolocator patch exists.
 
 Decisions taken for inclusion:
 
 - The GitHub in-app updater and `REQUEST_INSTALL_PACKAGES` were removed at
   source level (no update service/UI, install channel, FileProvider, or
   permission); updates now come from the distribution channel. The pinned
-  v0.9.26 recipe still builds `b3f7eda…`, which predates that removal, so
-  fdroiddata submission needs a re-cut release from a post-removal commit
-  before this blocker is actually cleared for users.
+  v0.9.27 recipe builds `4526e35…`, which contains that removal; the
+  published v0.9.27 APKs were checked to carry no install permission.
 - Online-first Nominatim reverse geocoding, place search, and OSM tiles stay
   unchanged and are disclosed with `AntiFeatures: Tracking` in the recipe.
   Coordinates/queries can be shared with OpenStreetMap services.
@@ -134,5 +135,6 @@ Decisions taken for inclusion:
 
 Reproducible verification passes with the `Tracking` behaviour present —
 it is an inclusion-policy disclosure, not a build-identity issue. The
-updater removal, by contrast, changes APK bytes and therefore needs a new
-release + recipe bump.
+updater removal changed APK bytes, so it shipped in the v0.9.27 release +
+recipe bump above; re-run the two-ABI `fdroid build` after every recipe
+pin change.

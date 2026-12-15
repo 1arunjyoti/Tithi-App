@@ -4,14 +4,14 @@
 # fdroiddata CI pipelines build it before requesting review.
 # Full procedure: docs/FDROID_REPRODUCIBLE_BUILD.md
 #
-# Filled for the published v0.9.26+55 release (rebuilt assets from CI run
-# b3f7eda19e822989db3a4bac6058faadc9b74ac9 = tag v0.9.26+55--release):
+# Filled for the published v0.9.27+56 release (CI run 49601968911 from
+# commit 4526e351a03e670208972ea6f629a7f8554a7194 = tag v0.9.27+56--release):
 # author, commit SHAs, AllowedAPKSigningKeys fingerprint (from the published
-# APKs via apksigner), version codes 2055/4055 verified against the APKs.
+# APKs via apksigner), version codes 2056/4056 verified against the APKs.
 #
 # Still TODO before submitting to fdroiddata:
 #   - binary: URLs are literal because %c expands to the FINAL split-ABI
-#     versionCode (2055/4055), while GitHub release tags end in +55. That
+#     versionCode (2056/4056), while GitHub release tags end in +56. That
 #     also forces AutoUpdateMode: None — bump these blocks by hand each
 #     release (versionName, final codes, commit SHA, literal binary URLs).
 #
@@ -19,7 +19,7 @@
 # place search and loads public OSM tiles in the location picker, so
 # coordinates/queries and approximate map viewports may be shared with
 # OpenStreetMap services. The in-app GitHub updater was removed at source
-# level (no REQUEST_INSTALL_PACKAGES) for releases after v0.9.26+55.
+# level (no REQUEST_INSTALL_PACKAGES) in this release.
 
 Categories:
   - Calendar & Agenda
@@ -40,9 +40,9 @@ RepoType: git
 Repo: https://github.com/1arunjyoti/Tithi-App.git
 
 Builds:
-  - versionName: '0.9.26'
-    versionCode: 2055
-    commit: b3f7eda19e822989db3a4bac6058faadc9b74ac9
+  - versionName: '0.9.27'
+    versionCode: 2056
+    commit: 4526e351a03e670208972ea6f629a7f8554a7194
     sudo:
       - mkdir -p /home/runner/work/Tithi-App
       - chown -R vagrant /home/runner
@@ -55,7 +55,7 @@ Builds:
       - windows
       - packages/jyotish/jyotish-js
     output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.26+55/tithi-arm64-v8a-release.apk
+    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.27+56/tithi-arm64-v8a-release.apk
     prebuild:
       # JDK 21, matching the Temurin 21 build JVM used on GitHub Actions.
       - sudo update-alternatives --set java $(find /usr/lib/jvm -maxdepth 3 -path "*21*/bin/java" | head -1)
@@ -100,9 +100,9 @@ Builds:
       - popd
       - mv $repo app.tithi.pro
 
-  - versionName: '0.9.26'
-    versionCode: 4055
-    commit: b3f7eda19e822989db3a4bac6058faadc9b74ac9
+  - versionName: '0.9.27'
+    versionCode: 4056
+    commit: 4526e351a03e670208972ea6f629a7f8554a7194
     sudo:
       - mkdir -p /home/runner/work/Tithi-App
       - chown -R vagrant /home/runner
@@ -115,7 +115,7 @@ Builds:
       - windows
       - packages/jyotish/jyotish-js
     output: build/app/outputs/flutter-apk/app-x86_64-release.apk
-    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.26+55/tithi-x86_64-release.apk
+    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.27+56/tithi-x86_64-release.apk
     prebuild:
       - sudo update-alternatives --set java $(find /usr/lib/jvm -maxdepth 3 -path "*21*/bin/java" | head -1)
       - sudo update-alternatives --set javac $(find /usr/lib/jvm -maxdepth 3 -path "*21*/bin/javac" | head -1)
@@ -155,12 +155,12 @@ AllowedAPKSigningKeys: ed9bbe89c927cfe735f02a4cb1eba34d38cb43b63740629c8ae78d5d6
 AutoUpdateMode: None
 UpdateCheckMode: Tags
 # Flutter's native split-ABI scheme: abiDigit * 1000 + base (arm64=2, x86_64=4;
-# verified against the published APKs: 2055 and 4055 for base +55).
+# verified against the published APKs: 2056 and 4056 for base +56).
 # Do not switch Gradle to a *10+digit scheme — already-installed builds carry
 # codes like 2055 and a *10 scheme would be a downgrade Android rejects.
 VercodeOperation:
   - '2000 + %c'
   - '4000 + %c'
 UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
-CurrentVersion: '0.9.26'
-CurrentVersionCode: 4055
+CurrentVersion: '0.9.27'
+CurrentVersionCode: 4056
