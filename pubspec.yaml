@@ -31,7 +31,7 @@ dependencies:
   package_info_plus: ^10.2.1
   share_plus: ^13.3.0
   url_launcher: ^6.3.2
-  geolocator: ^14.0.1 # FOSS: Uses native LocationManager with forceAndroidLocationManager
+  geolocator: ^14.0.1 # FOSS: vendored geolocator_android uses platform LocationManager
   nominatim_geocoding: ^0.0.6 # FOSS: OpenStreetMap Nominatim API for reverse geocoding
   flutter_local_notifications: ^22.3.2 # FOSS: Native notifications, no GMS required
   timezone: ^0.11.2 # For scheduling notifications at specific times
@@ -57,6 +57,14 @@ dependencies:
   cupertino_ui: any
   # Material 3 Expressive components (M3E* widgets). Requires Flutter >=3.47.
   material_3_expressive: ^1.2.3
+
+# Vendored geolocator_android fork with the proprietary Play Services fused
+# provider removed; see packages/geolocator_android/README.md. Kept identical
+# in GitHub release builds and F-Droid rebuilds for reproducible parity.
+dependency_overrides:
+  geolocator_android:
+    path: packages/geolocator_android
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

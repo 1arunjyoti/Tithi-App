@@ -3,6 +3,7 @@
 #   - .github/workflows/ci.yml (upstream signed release build), and
 #   - the F-Droid fdroiddata recipe (verification rebuild, docs/FDROID_REPRODUCIBLE_BUILD.md).
 # Both sides must patch the same files the same way or the APKs diverge.
+# (geolocator_android is vendored GMS-free under packages/, not patched here.)
 set -euo pipefail
 
 pub_cache="${1:?usage: patch_pub_cache_repro.sh <PUB_CACHE>}"

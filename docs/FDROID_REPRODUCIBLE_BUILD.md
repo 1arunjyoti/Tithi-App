@@ -22,12 +22,13 @@ verification fails with a binary diff.
 | NDKs | Flutter's provisioned NDK + jyotish's pinned `28.2.13676358` | Same two versions installed in `prebuild:` |
 | Pub cache | `$WORKSPACE/.pub-cache`, `pub get --enforce-lockfile` | Same relative location at the same absolute path |
 | Pub-cache patches | `tool/fdroid/patch_pub_cache_repro.sh` (jni `--build-id=none`) | Same script, run in `prebuild:` |
+| `geolocator_android` | Vendored GMS-free fork at `packages/geolocator_android` via `dependency_overrides` | Same source tree |
 | Clock | `SOURCE_DATE_EPOCH` = HEAD commit time (`%ct`), `TZ=UTC`, `LC_ALL=C.UTF-8`, `umask 022` | fdroidserver sets `SOURCE_DATE_EPOCH` from the app commit |
 | Gradle build cache | Disabled (`org.gradle.caching=false`) | Same file from source |
 | Native swisseph | `--build-id=none`, `-ffile-prefix-map` (in `packages/jyotish/.../CMakeLists.txt`) | Same sources |
 | Build shape | One `--split-per-abi --target-platform` invocation per ABI from a clean `build/` | One build block per ABI |
 | Signing | Real release keystore from secrets | Unsigned (`FDROID_BUILD=true`); signature copied from the published APK after verification |
-| Version codes | Flutter native scheme `abiDigit*1000 + base` (arm64 = `2000+N`, x86_64 = `3000+N`) | `VercodeOperation: 2000 + %c / 3000 + %c`, blocks carry the final codes |
+| Version codes | Flutter native scheme `abiDigit*1000 + base` (arm64 = `2000+N`, x86_64 = `4000+N`; verified in published APK badging) | `VercodeOperation: 2000 + %c / 4000 + %c`, blocks carry the final codes |
 
 Hard rules that follow from this:
 
@@ -36,7 +37,7 @@ Hard rules that follow from this:
   `binary:` at a locally built APK.
 - **Never switch the version-code scheme** to the `*10 + digit` pattern
   fdroiddata reviewers often suggest for other Flutter apps. Installed
-  builds already carry codes like `2054`; `558` would be a downgrade
+  builds already carry codes like `2055`; `558` would be a downgrade
   Android refuses.
 - Changing the Flutter pin means changing **both** `flutter-version:`
   occurrences in `ci.yml` (the recipe extracts the first one).
@@ -45,8 +46,8 @@ Hard rules that follow from this:
 
 ## Metadata quirks specific to Tithi
 
-- `binary:` URLs are **literal** (`.../download/v0.9.25+54/tithi-arm64-v8a-release.apk`).
-  `%c` expands to the final split-ABI code (`2054`), not the `+54` in the
+- `binary:` URLs are **literal** (`.../download/v0.9.26+55/tithi-arm64-v8a-release.apk`).
+  `%c` expands to the final split-ABI code (`2055`/`4055`), not the `+55` in the
   GitHub tag, so templating cannot express our tag scheme.
 - For the same reason `AutoUpdateMode: None`: every release needs a manual
   fdroiddata metadata bump (two new build blocks, `CurrentVersion*`).
@@ -54,22 +55,30 @@ Hard rules that follow from this:
   (`git rev-list -n 1 vX.Y.Z+N`). The publish job creates that tag on the
   same commit the `--release` workflow built, so `%ct` — and therefore
   `SOURCE_DATE_EPOCH` — agrees on both sides.
+- The v0.9.26 recipe pins `b3a395c…`, which predates the vendored
+  `packages/geolocator_android` fork. Its inline geolocator `sed`/`rm` steps
+  in `prebuild:` are a legacy workaround for that commit only; delete them
+  when the recipe moves to a release containing the fork (the pub cache no
+  longer contains `geolocator_android`).
 
 ## One-time setup
 
 1. Compute the release certificate fingerprint and put it in
-   `AllowedAPKSigningKeys` (lowercase hex, no colons):
+   `AllowedAPKSigningKeys` (lowercase hex, no colons). Use `apksigner`
+   (`keytool -printcert` refuses v2/v3-only signed APKs):
 
    ```bash
-   keytool -printcert -jarfile tithi-arm64-v8a-release.apk \
-     | sed -n 's/[[:space:]]*SHA256: //p' | tr -d ':' | tr '[:upper:]' '[:lower:]'
+   apksigner verify --print-certs tithi-arm64-v8a-release.apk \
+     | grep 'SHA-256 digest'   # e.g. ed9bbe89…916080 for the current release key
    ```
 
    Back up the keystore and passwords somewhere safe first — with
    reproducible builds, losing this key means F-Droid users cannot update
    in place ever again.
-2. Fill every `TODO` in `docs/fdroid/app.tithi.pro.yml` (author, commit
-   SHAs, fingerprint).
+2. Fill the `TODO`s in `docs/fdroid/app.tithi.pro.yml` (author, commit
+   SHAs, fingerprint). Done for v0.9.26+55: commit `b3a395c…`, certificate
+   `ed9bbe89c927cfe735f02a4cb1eba34d38cb43b63740629c8ae78d5d6a916080`,
+   codes 2055/4055 verified against the published APKs' badging.
 3. Copy it to `metadata/app.tithi.pro.yml` in a fork of
    `gitlab.com/fdroid/fdroiddata`; run `fdroid lint` and
    `fdroid rewritemeta`; push and let the fdroiddata CI pipelines build it.
@@ -86,20 +95,25 @@ Hard rules that follow from this:
 1. Tag/publish as usual (`vX.Y.Z+N--release`); confirm the release job
    logged the aligned toolchain and the SHA-256 sums in the job summary.
 2. In the fdroiddata recipe: add one build block per ABI with the new
-   `versionName`, final versionCodes (`2000+N`, `3000+N`), the clean tag's
+   `versionName`, final versionCodes (`2000+N`, `4000+N`), the clean tag's
    full SHA, and literal `binary:` URLs; bump `CurrentVersion` /
    `CurrentVersionCode` (the x86_64 code).
 3. Confirm the assets are still named `tithi-arm64-v8a-release.apk` and
    `tithi-x86_64-release.apk` — the recipe's `binary:` URLs depend on it.
+4. Once the release tag contains `packages/geolocator_android`, remove the
+   recipe's legacy inline geolocator `sed`/`rm` lines from both `prebuild:`
+   blocks; keep only `patch_pub_cache_repro.sh` (jni).
 
 ## Not solved by reproducible builds
 
-Verification passing does **not** make the app includable. Still open,
-from the F-Droid dependency/behaviour audit:
+Verification passing does **not** make the app includable. Resolved in source:
+`geolocator_android` is now a vendored GMS-free fork at
+`packages/geolocator_android` (wired via `dependency_overrides`), so release
+and F-Droid APKs no longer link `play-services-location`. The v0.9.26 recipe
+still needs its legacy inline patch because it pins commit `b3a395c…`.
 
-- `geolocator_android` pulls proprietary `play-services-location` (its
-  fused fallback is also called from `location_service.dart`). Needs the
-  fork/replacement decision before submission.
+Still open from the F-Droid dependency/behaviour audit:
+
 - The GitHub in-app updater + `REQUEST_INSTALL_PACKAGES` behaviour needs
   an F-Droid-side decision (hide in an fdroid flavor).
 - Online-first Nominatim reverse geocoding, place search, and OSM tiles

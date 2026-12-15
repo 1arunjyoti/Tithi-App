@@ -1,25 +1,27 @@
 # PREPARED fdroiddata recipe for app.tithi.pro — not live until submitted.
 # Copy to metadata/app.tithi.pro.yml in a fork of gitlab.com/fdroid/fdroiddata,
-# replace every TODO, run `fdroid lint` + `fdroid rewritemeta`, and let the
+# strip the comments, run `fdroid lint` + `fdroid rewritemeta`, and let the
 # fdroiddata CI pipelines build it before requesting review.
 # Full procedure: docs/FDROID_REPRODUCIBLE_BUILD.md
 #
-# TODO before submitting:
-#   - AuthorName / AuthorEmail
-#   - commit: full SHA of the clean vX.Y.Z+N tag for each build block
-#   - AllowedAPKSigningKeys: SHA-256 fingerprint of the release certificate
-#     (keytool -printcert -jarfile tithi-arm64-v8a-release.apk ...)
+# Filled for the published v0.9.26+55 release (CI-built, commit b3a395c...):
+# author, commit SHAs, AllowedAPKSigningKeys fingerprint (from the published
+# APKs via apksigner), version codes 2055/4055 verified against the APKs.
+#
+# Still TODO before submitting to fdroiddata:
 #   - Remove the anti-feature blockers in the runbook (geolocator/GMS,
 #     in-app updater, online-first geocoding decisions) — reproducible
 #     verification alone does not make the app includable.
 #   - binary: URLs are literal because %c expands to the FINAL split-ABI
-#     versionCode (2054), while GitHub release tags end in +54. That also
-#     forces AutoUpdateMode: None — bump these blocks by hand each release.
+#     versionCode (2055/4055), while GitHub release tags end in +55. That
+#     also forces AutoUpdateMode: None — bump these blocks by hand each
+#     release (versionName, final codes, commit SHA, literal binary URLs).
 
 Categories:
-  - Calendar
+  - Calendar & Agenda
 License: AGPL-3.0-only
-AuthorName: TODOOWNER
+AuthorName: Arun
+AuthorEmail: arjdevnet@gmail.com
 AuthorWebSite: https://github.com/1arunjyoti
 WebSite: https://tithiapp.netlify.app
 SourceCode: https://github.com/1arunjyoti/Tithi-App
@@ -31,13 +33,10 @@ AutoName: Tithi
 RepoType: git
 Repo: https://github.com/1arunjyoti/Tithi-App.git
 
-AllowedAPKSigningKeys:
-  - TODO_RELEASE_CERT_SHA256_HEX
-
 Builds:
-  - versionName: '0.9.25'
-    versionCode: 2054
-    commit: TODO_FULL_SHA_OF_v0.9.25+54
+  - versionName: '0.9.26'
+    versionCode: 2055
+    commit: b3a395c53bc589f43e074c3d07c47b9a3fed1d6f
     sudo:
       - mkdir -p /home/runner/work/Tithi-App
       - chown -R vagrant /home/runner
@@ -48,20 +47,25 @@ Builds:
       - linux
       - macos
       - windows
+      - packages/jyotish/jyotish-js
     output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.25+54/tithi-arm64-v8a-release.apk
+    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.26+55/tithi-arm64-v8a-release.apk
     prebuild:
       # JDK 21, matching the Temurin 21 build JVM used on GitHub Actions.
-      - sudo update-alternatives --set java $(find /usr/lib/jvm -maxdepth 2 -path "*21*/bin/java" | head -1)
-      - sudo update-alternatives --set javac $(find /usr/lib/jvm -maxdepth 2 -path "*21*/bin/javac" | head -1)
+      - sudo update-alternatives --set java $(find /usr/lib/jvm -maxdepth 3 -path "*21*/bin/java" | head -1)
+      - sudo update-alternatives --set javac $(find /usr/lib/jvm -maxdepth 3 -path "*21*/bin/javac" | head -1)
       # Pin Flutter exactly as .github/workflows/ci.yml does.
-      - flutterVersion=$(sed -n -E "s/.*flutter-version:\ '(.*)'/\1/p" .github/workflows/ci.yml | head -1)
+      - flutterVersion=$(sed -n -E "s/.*flutter-version:[[:space:]]*'?([0-9.]+)'?.*/\1/p" .github/workflows/ci.yml | head -1)
       - '[[ $flutterVersion ]]'
       - git -C $$flutter$$ checkout -f $flutterVersion
-      # NDKs: jyotish pins 28.2.13676358; Flutter provisions its own.
-      - if [ ! -d /opt/android-sdk/ndk/28.2.13676358 ]; then yes | /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager "ndk;28.2.13676358"; fi
-      - flutterNdk=$(sed -n 's/.*val ndkVersion: String = "\([0-9.]*\)".*/\1/p' $$flutter$$/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt | head -1)
-      - if [ -n "$flutterNdk" ] && [ ! -d "/opt/android-sdk/ndk/$flutterNdk" ]; then yes | /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager "ndk;$flutterNdk"; fi
+      # SDK components via PATH sdkmanager (buildserver-trixie has no
+      # cmdline-tools/latest layout). NDKs: jyotish pins 28.2.13676358;
+      # Flutter provisions its own (same version on current Flutter).
+      - yes | sdkmanager --licenses >/dev/null || true
+      - if [ ! -d /opt/android-sdk/platforms/android-36 ]; then sdkmanager "platforms;android-36" "build-tools;36.0.0"; fi
+      - if [ ! -d /opt/android-sdk/ndk/28.2.13676358 ]; then sdkmanager "ndk;28.2.13676358"; fi
+      - flutterNdk=$(sed -n 's/.*val ndkVersion.*"\([0-9.]*\)".*/\1/p' $$flutter$$/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt | head -1)
+      - if [ -n "$flutterNdk" ] && [ ! -d "/opt/android-sdk/ndk/$flutterNdk" ]; then sdkmanager "ndk;$flutterNdk"; fi
       # Build at the same absolute path upstream uses on GitHub Actions.
       - export repo=/home/runner/work/Tithi-App/Tithi-App
       - cd ..
@@ -71,10 +75,17 @@ Builds:
       - $$flutter$$/bin/flutter config --no-analytics
       - $$flutter$$/bin/flutter pub get --enforce-lockfile
       - bash tool/fdroid/patch_pub_cache_repro.sh $PUB_CACHE
+      # Legacy workaround for the pinned v0.9.26 commit (b3a395c): it predates
+      # the vendored, GMS-free packages/geolocator_android fork. Delete these
+      # inline steps when bumping the recipe to a commit containing that fork;
+      # the pub cache then has no geolocator_android to patch.
+      - geo=$(echo $PUB_CACHE/hosted/pub.dev/geolocator_android-*)
+      - rm -f $geo/android/src/main/java/com/baseflow/geolocator/location/FusedLocationClient.java
+      - sed -i '/com\.google\.android\.gms/d; s/new FusedLocationClient(context, locationOptions)/new LocationManagerClient(context, locationOptions)/; s/return isGooglePlayServicesAvailable(context)/return false/' $geo/android/src/main/java/com/baseflow/geolocator/location/GeolocationManager.java
+      - sed -i '/private boolean isGooglePlayServicesAvailable/,/^  }$/d' $geo/android/src/main/java/com/baseflow/geolocator/location/GeolocationManager.java
+      - sed -i '/play-services-location/d' $geo/android/build.gradle
       - popd
       - mv $repo app.tithi.pro
-    scanignore:
-      - .flutter/bin/cache
     scandelete:
       - .pub-cache
     build:
@@ -87,9 +98,9 @@ Builds:
       - popd
       - mv $repo app.tithi.pro
 
-  - versionName: '0.9.25'
-    versionCode: 3054
-    commit: TODO_FULL_SHA_OF_v0.9.25+54
+  - versionName: '0.9.26'
+    versionCode: 4055
+    commit: b3a395c53bc589f43e074c3d07c47b9a3fed1d6f
     sudo:
       - mkdir -p /home/runner/work/Tithi-App
       - chown -R vagrant /home/runner
@@ -100,17 +111,20 @@ Builds:
       - linux
       - macos
       - windows
+      - packages/jyotish/jyotish-js
     output: build/app/outputs/flutter-apk/app-x86_64-release.apk
-    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.25+54/tithi-x86_64-release.apk
+    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.26+55/tithi-x86_64-release.apk
     prebuild:
-      - sudo update-alternatives --set java $(find /usr/lib/jvm -maxdepth 2 -path "*21*/bin/java" | head -1)
-      - sudo update-alternatives --set javac $(find /usr/lib/jvm -maxdepth 2 -path "*21*/bin/javac" | head -1)
-      - flutterVersion=$(sed -n -E "s/.*flutter-version:\ '(.*)'/\1/p" .github/workflows/ci.yml | head -1)
+      - sudo update-alternatives --set java $(find /usr/lib/jvm -maxdepth 3 -path "*21*/bin/java" | head -1)
+      - sudo update-alternatives --set javac $(find /usr/lib/jvm -maxdepth 3 -path "*21*/bin/javac" | head -1)
+      - flutterVersion=$(sed -n -E "s/.*flutter-version:[[:space:]]*'?([0-9.]+)'?.*/\1/p" .github/workflows/ci.yml | head -1)
       - '[[ $flutterVersion ]]'
       - git -C $$flutter$$ checkout -f $flutterVersion
-      - if [ ! -d /opt/android-sdk/ndk/28.2.13676358 ]; then yes | /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager "ndk;28.2.13676358"; fi
-      - flutterNdk=$(sed -n 's/.*val ndkVersion: String = "\([0-9.]*\)".*/\1/p' $$flutter$$/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt | head -1)
-      - if [ -n "$flutterNdk" ] && [ ! -d "/opt/android-sdk/ndk/$flutterNdk" ]; then yes | /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager "ndk;$flutterNdk"; fi
+      - yes | sdkmanager --licenses >/dev/null || true
+      - if [ ! -d /opt/android-sdk/platforms/android-36 ]; then sdkmanager "platforms;android-36" "build-tools;36.0.0"; fi
+      - if [ ! -d /opt/android-sdk/ndk/28.2.13676358 ]; then sdkmanager "ndk;28.2.13676358"; fi
+      - flutterNdk=$(sed -n 's/.*val ndkVersion.*"\([0-9.]*\)".*/\1/p' $$flutter$$/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt | head -1)
+      - if [ -n "$flutterNdk" ] && [ ! -d "/opt/android-sdk/ndk/$flutterNdk" ]; then sdkmanager "ndk;$flutterNdk"; fi
       - export repo=/home/runner/work/Tithi-App/Tithi-App
       - cd ..
       - mv app.tithi.pro $repo
@@ -119,10 +133,17 @@ Builds:
       - $$flutter$$/bin/flutter config --no-analytics
       - $$flutter$$/bin/flutter pub get --enforce-lockfile
       - bash tool/fdroid/patch_pub_cache_repro.sh $PUB_CACHE
+      # Legacy workaround for the pinned v0.9.26 commit (b3a395c): it predates
+      # the vendored, GMS-free packages/geolocator_android fork. Delete these
+      # inline steps when bumping the recipe to a commit containing that fork;
+      # the pub cache then has no geolocator_android to patch.
+      - geo=$(echo $PUB_CACHE/hosted/pub.dev/geolocator_android-*)
+      - rm -f $geo/android/src/main/java/com/baseflow/geolocator/location/FusedLocationClient.java
+      - sed -i '/com\.google\.android\.gms/d; s/new FusedLocationClient(context, locationOptions)/new LocationManagerClient(context, locationOptions)/; s/return isGooglePlayServicesAvailable(context)/return false/' $geo/android/src/main/java/com/baseflow/geolocator/location/GeolocationManager.java
+      - sed -i '/private boolean isGooglePlayServicesAvailable/,/^  }$/d' $geo/android/src/main/java/com/baseflow/geolocator/location/GeolocationManager.java
+      - sed -i '/play-services-location/d' $geo/android/build.gradle
       - popd
       - mv $repo app.tithi.pro
-    scanignore:
-      - .flutter/bin/cache
     scandelete:
       - .pub-cache
     build:
@@ -135,14 +156,17 @@ Builds:
       - popd
       - mv $repo app.tithi.pro
 
+AllowedAPKSigningKeys: ed9bbe89c927cfe735f02a4cb1eba34d38cb43b63740629c8ae78d5d6a916080
+
 AutoUpdateMode: None
 UpdateCheckMode: Tags
-# Flutter's native split-ABI scheme: abiDigit * 1000 + base (arm64=2, x86_64=3).
+# Flutter's native split-ABI scheme: abiDigit * 1000 + base (arm64=2, x86_64=4;
+# verified against the published APKs: 2055 and 4055 for base +55).
 # Do not switch Gradle to a *10+digit scheme — already-installed builds carry
-# codes like 2054 and a *10 scheme would be a downgrade Android rejects.
+# codes like 2055 and a *10 scheme would be a downgrade Android rejects.
 VercodeOperation:
   - '2000 + %c'
-  - '3000 + %c'
+  - '4000 + %c'
 UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
-CurrentVersion: '0.9.25'
-CurrentVersionCode: 3054
+CurrentVersion: '0.9.26'
+CurrentVersionCode: 4055

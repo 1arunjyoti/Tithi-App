@@ -19,6 +19,12 @@ Format:
 ```
 ## 2026-12-15 - 0.9.26+55
 
+### Vendored GMS-free geolocator_android fork
+
+- Location always uses Android's platform LocationManager; the proprietary Play Services fused provider and dependency are removed at source level, so release and F-Droid APKs contain no non-free location libraries and no build-time pub-cache patch is needed for geolocator.
+- `packages/geolocator_android` is a fork of upstream 5.2.1 wired through `dependency_overrides` in `pubspec.yaml` (lockfile records the path); rebase manually on upstream updates. `tool/fdroid/patch_pub_cache_repro.sh` now only patches `jni`; the v0.9.26 F-Droid recipe still carries its legacy inline workaround until bumped to a commit containing this fork.
+- Regression: `test/location_fallback_test.dart` (existing location fallback tests) plus `flutter pub get --enforce-lockfile` and `flutter analyze`.
+
 ### Reproducible build testing
 
 ## 2026-12-09 - 0.9.25+54
