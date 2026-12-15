@@ -61,8 +61,8 @@ void main() {
     });
 
     test('changelog exists for each published split-ABI versionCode', () {
-      // Current recipe codes (docs/fdroid/app.tithi.pro.yml): 2055 / 4055.
-      for (final code in ['2055', '4055']) {
+      // Published split-ABI codes: 0.9.26 = 2055/4055, 0.9.27 = 2056/4056.
+      for (final code in ['2055', '4055', '2056', '4056']) {
         final file = File('$_base/changelogs/$code.txt');
         expect(file.existsSync(), isTrue, reason: code);
         final body = file.readAsStringSync().trim();

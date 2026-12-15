@@ -17,14 +17,16 @@ Format:
 - <key behaviour or constraint>
 - <where it lives: files / services / providers>
 ```
-## 2026-12-15 - 0.9.26+55
+## 2026-12-15 - 0.9.27+56
 
 ### Remove in-app updater
 
-- The GitHub Releases self-updater is removed entirely — service/provider/UI, the `app.tithi.pro/app_update` Kotlin install channel, `baseBuildNumber` manifest meta-data + Gradle placeholder, the update FileProvider/`filepaths.xml`, and `REQUEST_INSTALL_PACKAGES` — so F-Droid builds contain no self-update path; updates come from F-Droid or a manually downloaded GitHub APK. Do not re-add an updater without an fdroidflavor-gated, opt-in design.
+- The GitHub Releases self-updater is removed entirely - service/provider/UI, the `app.tithi.pro/app_update` Kotlin install channel, `baseBuildNumber` manifest meta-data + Gradle placeholder, the update FileProvider/`filepaths.xml`, and `REQUEST_INSTALL_PACKAGES` - so F-Droid builds contain no self-update path; updates come from F-Droid or a manually downloaded GitHub APK. Do not re-add an updater without an fdroidflavor-gated, opt-in design.
 - Online Nominatim/OSM behaviour is unchanged and disclosed as `AntiFeatures: Tracking` in `docs/fdroid/app.tithi.pro.yml`.
 - Paths: `lib/services/app_update*`, `lib/providers/app_update_provider.dart`, `lib/features/settings/widgets/app_update_settings.dart`, `android/.../MainActivity.kt`, `android/app/src/main/AndroidManifest.xml`, `android/app/build.gradle.kts`.
 - Regression: `test/no_in_app_updater_test.dart` pins the permission/channel/source removal and the recipe `Tracking` disclosure (replaces the deleted updater tests).
+
+## 2026-12-15 - 0.9.26+55
 
 ### Vendored GMS-free geolocator_android fork
 

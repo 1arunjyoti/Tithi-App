@@ -117,7 +117,8 @@ Constraints:
       checks it against `pubspec.yaml`, builds both APKs and publishes the
       release under the clean `vX.Y.Z+N` tag (`--target` points at the
       tested commit). Never publish a release under the marker tag — the
-      app reads `tag_name` and parses the `+N` build number from it.
+      clean tag is what the F-Droid recipe's binary URLs and version
+      checks expect.
 - [ ] Release is **published**, not left as a draft (CI creates a draft,
       uploads both APKs, then publishes; an interrupted run leaves a draft
       that the next run repairs without re-tagging)
@@ -126,9 +127,10 @@ Constraints:
 - [ ] Assets are `tithi-arm64-v8a-release.apk` and
       `tithi-x86_64-release.apk` for CI builds, or the universal
       `tithi-X.Y.Z+N-release.apk` from a local `build_release.ps1` run. Keep
-      the ABI token in the name: the app matches it against
-      `Build.SUPPORTED_ABIS`, and a name without one is treated as universal,
-      so a renamed arm64-only build would be offered to every device
+      the ABI token in the name: the F-Droid recipe's binary URLs and
+      manual downloaders pick assets by ABI token, and a name without one
+      is treated as universal, so a renamed arm64-only build would be
+      offered to every device
 - [ ] Never reuse an existing tag for different bits. If a release is
       wrong, delete the whole release (tag included) and cut a new build
       number — users who already installed it have consumed that

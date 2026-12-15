@@ -1,0 +1,1 @@
+0.9.27: F-Droid-ready release. The in-app updater is removed — updates now come from F-Droid or GitHub releases, and the app no longer requests install permission. Builds are reproducible and verified byte-for-byte by F-Droid. Place lookup/search uses OpenStreetMap (see listing notes).
