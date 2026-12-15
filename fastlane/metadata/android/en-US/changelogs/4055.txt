@@ -1,0 +1,1 @@
+0.9.26: Location now uses Android's built-in LocationManager via a vendored, Google Play Services-free geolocator — no proprietary location libraries. This build is reproducible: F-Droid verification rebuilds it byte-for-byte from source. Includes the 0.9.25 moon-phase, festival-marker and theming fixes.

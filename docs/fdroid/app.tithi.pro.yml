@@ -10,7 +10,6 @@
 # APKs via apksigner), version codes 2055/4055 verified against the APKs.
 #
 # Still TODO before submitting to fdroiddata:
-#   - fastlane/metadata/android/en-US/ does not exist yet.
 #   - binary: URLs are literal because %c expands to the FINAL split-ABI
 #     versionCode (2055/4055), while GitHub release tags end in +55. That
 #     also forces AutoUpdateMode: None — bump these blocks by hand each

@@ -123,9 +123,14 @@ Decisions taken for inclusion:
 - Online-first Nominatim reverse geocoding, place search, and OSM tiles stay
   unchanged and are disclosed with `AntiFeatures: Tracking` in the recipe.
   Coordinates/queries can be shared with OpenStreetMap services.
-- `fastlane/metadata/android/en-US/` in this repo does not exist yet;
-  asset licences (festival art, `.se1` data, geojson) still need their
-  audit documented.
+- Store listing metadata now lives in-repo at
+  `fastlane/metadata/android/en-US/` (title, short/full descriptions
+  disclosing the Tracking behaviour, 512x512 icon, phone screenshots,
+  changelogs for the published codes), and every bundled asset's licence
+  is audited in `docs/ASSET_LICENSES.md` (AGPL app/project art, OFL fonts,
+  AGPLv3 Swiss Ephemeris + `.se1`, LGD-derived geojson, shloka/city
+  data). Keep both updated per release; `test/fastlane_metadata_test.dart`
+  pins the listing contract.
 
 Reproducible verification passes with the `Tracking` behaviour present —
 it is an inclusion-policy disclosure, not a build-identity issue. The

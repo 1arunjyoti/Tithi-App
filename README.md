@@ -223,6 +223,8 @@ Festival rules live in [`assets/festivals.json`](assets/festivals.json) (Amanta 
 - [docs/Bisuddha_Siddhanta_Bengali_Calendar_Implementation_Guide.md](docs/Bisuddha_Siddhanta_Bengali_Calendar_Implementation_Guide.md) — Bengali calendar implementation
 - [docs/FESTIVAL_ARTWORK_GUIDE.md](docs/FESTIVAL_ARTWORK_GUIDE.md) — festival artwork: compression script, budget, wiring, troubleshooting
 - [docs/Lunisolar_Shaka_Vikram_Reference.md](docs/Lunisolar_Shaka_Vikram_Reference.md) — Shaka/Vikram era reference
+- [docs/ASSET_LICENSES.md](docs/ASSET_LICENSES.md) — licence audit for every bundled asset (fonts, ephemeris data, artwork, map/city/shloka data)
+- [docs/FDROID_REPRODUCIBLE_BUILD.md](docs/FDROID_REPRODUCIBLE_BUILD.md) — F-Droid reproducible-build contract; store listing lives in `fastlane/metadata/android/en-US/`
 - [packages/jyotish/README.md](packages/jyotish/README.md) + [packages/jyotish/QUICKSTART.md](packages/jyotish/QUICKSTART.md) — native ephemeris bindings
 
 ---
