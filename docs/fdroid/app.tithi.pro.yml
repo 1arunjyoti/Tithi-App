@@ -4,14 +4,15 @@
 # fdroiddata CI pipelines build it before requesting review.
 # Full procedure: docs/FDROID_REPRODUCIBLE_BUILD.md
 #
-# Filled for the published v0.9.26+55 release (CI-built, commit b3a395c...):
+# Filled for the published v0.9.26+55 release (rebuilt assets from CI run
+# b3f7eda19e822989db3a4bac6058faadc9b74ac9 = tag v0.9.26+55--release):
 # author, commit SHAs, AllowedAPKSigningKeys fingerprint (from the published
 # APKs via apksigner), version codes 2055/4055 verified against the APKs.
 #
 # Still TODO before submitting to fdroiddata:
-#   - Remove the anti-feature blockers in the runbook (geolocator/GMS,
-#     in-app updater, online-first geocoding decisions) — reproducible
-#     verification alone does not make the app includable.
+#   - Remove the anti-feature blockers in the runbook (in-app updater,
+#     online-first geocoding decisions) — reproducible verification alone
+#     does not make the app includable.
 #   - binary: URLs are literal because %c expands to the FINAL split-ABI
 #     versionCode (2055/4055), while GitHub release tags end in +55. That
 #     also forces AutoUpdateMode: None — bump these blocks by hand each
@@ -36,7 +37,7 @@ Repo: https://github.com/1arunjyoti/Tithi-App.git
 Builds:
   - versionName: '0.9.26'
     versionCode: 2055
-    commit: b3a395c53bc589f43e074c3d07c47b9a3fed1d6f
+    commit: b3f7eda19e822989db3a4bac6058faadc9b74ac9
     sudo:
       - mkdir -p /home/runner/work/Tithi-App
       - chown -R vagrant /home/runner
@@ -54,10 +55,15 @@ Builds:
       # JDK 21, matching the Temurin 21 build JVM used on GitHub Actions.
       - sudo update-alternatives --set java $(find /usr/lib/jvm -maxdepth 3 -path "*21*/bin/java" | head -1)
       - sudo update-alternatives --set javac $(find /usr/lib/jvm -maxdepth 3 -path "*21*/bin/javac" | head -1)
-      # Pin Flutter exactly as .github/workflows/ci.yml does.
+      # Pin Flutter exactly as .github/workflows/ci.yml does, as a local
+      # `stable` branch. A detached HEAD reports channel `[user-branch]`,
+      # which Flutter treats as master feature defaults (e.g. injects
+      # EnableHcpp=true into the manifest). Clear the cached version file so
+      # an older detached checkout can't keep reporting the stale channel.
       - flutterVersion=$(sed -n -E "s/.*flutter-version:[[:space:]]*'?([0-9.]+)'?.*/\1/p" .github/workflows/ci.yml | head -1)
       - '[[ $flutterVersion ]]'
-      - git -C $$flutter$$ checkout -f $flutterVersion
+      - git -C $$flutter$$ checkout -f -B stable $flutterVersion
+      - rm -f $$flutter$$/bin/cache/flutter.version.json
       # SDK components via PATH sdkmanager (buildserver-trixie has no
       # cmdline-tools/latest layout). NDKs: jyotish pins 28.2.13676358;
       # Flutter provisions its own (same version on current Flutter).
@@ -75,15 +81,6 @@ Builds:
       - $$flutter$$/bin/flutter config --no-analytics
       - $$flutter$$/bin/flutter pub get --enforce-lockfile
       - bash tool/fdroid/patch_pub_cache_repro.sh $PUB_CACHE
-      # Legacy workaround for the pinned v0.9.26 commit (b3a395c): it predates
-      # the vendored, GMS-free packages/geolocator_android fork. Delete these
-      # inline steps when bumping the recipe to a commit containing that fork;
-      # the pub cache then has no geolocator_android to patch.
-      - geo=$(echo $PUB_CACHE/hosted/pub.dev/geolocator_android-*)
-      - rm -f $geo/android/src/main/java/com/baseflow/geolocator/location/FusedLocationClient.java
-      - sed -i '/com\.google\.android\.gms/d; s/new FusedLocationClient(context, locationOptions)/new LocationManagerClient(context, locationOptions)/; s/return isGooglePlayServicesAvailable(context)/return false/' $geo/android/src/main/java/com/baseflow/geolocator/location/GeolocationManager.java
-      - sed -i '/private boolean isGooglePlayServicesAvailable/,/^  }$/d' $geo/android/src/main/java/com/baseflow/geolocator/location/GeolocationManager.java
-      - sed -i '/play-services-location/d' $geo/android/build.gradle
       - popd
       - mv $repo app.tithi.pro
     scandelete:
@@ -100,7 +97,7 @@ Builds:
 
   - versionName: '0.9.26'
     versionCode: 4055
-    commit: b3a395c53bc589f43e074c3d07c47b9a3fed1d6f
+    commit: b3f7eda19e822989db3a4bac6058faadc9b74ac9
     sudo:
       - mkdir -p /home/runner/work/Tithi-App
       - chown -R vagrant /home/runner
@@ -119,7 +116,8 @@ Builds:
       - sudo update-alternatives --set javac $(find /usr/lib/jvm -maxdepth 3 -path "*21*/bin/javac" | head -1)
       - flutterVersion=$(sed -n -E "s/.*flutter-version:[[:space:]]*'?([0-9.]+)'?.*/\1/p" .github/workflows/ci.yml | head -1)
       - '[[ $flutterVersion ]]'
-      - git -C $$flutter$$ checkout -f $flutterVersion
+      - git -C $$flutter$$ checkout -f -B stable $flutterVersion
+      - rm -f $$flutter$$/bin/cache/flutter.version.json
       - yes | sdkmanager --licenses >/dev/null || true
       - if [ ! -d /opt/android-sdk/platforms/android-36 ]; then sdkmanager "platforms;android-36" "build-tools;36.0.0"; fi
       - if [ ! -d /opt/android-sdk/ndk/28.2.13676358 ]; then sdkmanager "ndk;28.2.13676358"; fi
@@ -133,15 +131,6 @@ Builds:
       - $$flutter$$/bin/flutter config --no-analytics
       - $$flutter$$/bin/flutter pub get --enforce-lockfile
       - bash tool/fdroid/patch_pub_cache_repro.sh $PUB_CACHE
-      # Legacy workaround for the pinned v0.9.26 commit (b3a395c): it predates
-      # the vendored, GMS-free packages/geolocator_android fork. Delete these
-      # inline steps when bumping the recipe to a commit containing that fork;
-      # the pub cache then has no geolocator_android to patch.
-      - geo=$(echo $PUB_CACHE/hosted/pub.dev/geolocator_android-*)
-      - rm -f $geo/android/src/main/java/com/baseflow/geolocator/location/FusedLocationClient.java
-      - sed -i '/com\.google\.android\.gms/d; s/new FusedLocationClient(context, locationOptions)/new LocationManagerClient(context, locationOptions)/; s/return isGooglePlayServicesAvailable(context)/return false/' $geo/android/src/main/java/com/baseflow/geolocator/location/GeolocationManager.java
-      - sed -i '/private boolean isGooglePlayServicesAvailable/,/^  }$/d' $geo/android/src/main/java/com/baseflow/geolocator/location/GeolocationManager.java
-      - sed -i '/play-services-location/d' $geo/android/build.gradle
       - popd
       - mv $repo app.tithi.pro
     scandelete:

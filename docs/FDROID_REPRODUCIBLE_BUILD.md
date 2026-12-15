@@ -16,7 +16,7 @@ verification fails with a binary diff.
 | Input | Upstream (`.github/workflows/ci.yml`, release-build job) | F-Droid recipe |
 |---|---|---|
 | Checkout path | GitHub default `/home/runner/work/Tithi-App/Tithi-App` | Recipe moves the clone to the same path |
-| Flutter | `3.50.1` stable (flutter-action) | srclib pinned by extracting `flutter-version:` from `ci.yml`, symlinked at `/home/vagrant/build/srclib/flutter` upstream |
+| Flutter | `3.50.1` stable (flutter-action) | srclib pinned by extracting `flutter-version:` from `ci.yml`, checked out as local `stable` branch (detached HEAD would be `[user-branch]` = master feature defaults, enabling HCPP), symlinked at `/home/vagrant/build/srclib/flutter` upstream |
 | JDK (build JVM) | Temurin 21 (`setup-java`) | Debian JDK 21 via `update-alternatives` in `prebuild:` |
 | Android SDK home | Symlinked to `/opt/android-sdk` | Buildserver default `/opt/android-sdk` |
 | NDKs | Flutter's provisioned NDK + jyotish's pinned `28.2.13676358` | Same two versions installed in `prebuild:` |
@@ -55,11 +55,11 @@ Hard rules that follow from this:
   (`git rev-list -n 1 vX.Y.Z+N`). The publish job creates that tag on the
   same commit the `--release` workflow built, so `%ct` — and therefore
   `SOURCE_DATE_EPOCH` — agrees on both sides.
-- The v0.9.26 recipe pins `b3a395c…`, which predates the vendored
-  `packages/geolocator_android` fork. Its inline geolocator `sed`/`rm` steps
-  in `prebuild:` are a legacy workaround for that commit only; delete them
-  when the recipe moves to a release containing the fork (the pub cache no
-  longer contains `geolocator_android`).
+- If assets are re-cut under an existing version tag, the recipe `commit:`
+  must point to the `--release` tag commit that built them (v0.9.26+55 assets
+  were rebuilt from `b3f7eda…`), and the clean `vX.Y.Z+N` tag should be moved
+  to that same commit. The public tag was left on the old `b3a395c…` commit
+  when the release was refreshed, so this recipe pins `b3f7eda…` explicitly.
 
 ## One-time setup
 
@@ -76,7 +76,7 @@ Hard rules that follow from this:
    reproducible builds, losing this key means F-Droid users cannot update
    in place ever again.
 2. Fill the `TODO`s in `docs/fdroid/app.tithi.pro.yml` (author, commit
-   SHAs, fingerprint). Done for v0.9.26+55: commit `b3a395c…`, certificate
+   SHAs, fingerprint). Done for v0.9.26+55: commit `b3f7eda…`, certificate
    `ed9bbe89c927cfe735f02a4cb1eba34d38cb43b63740629c8ae78d5d6a916080`,
    codes 2055/4055 verified against the published APKs' badging.
 3. Copy it to `metadata/app.tithi.pro.yml` in a fork of
@@ -100,9 +100,9 @@ Hard rules that follow from this:
    `CurrentVersionCode` (the x86_64 code).
 3. Confirm the assets are still named `tithi-arm64-v8a-release.apk` and
    `tithi-x86_64-release.apk` — the recipe's `binary:` URLs depend on it.
-4. Once the release tag contains `packages/geolocator_android`, remove the
-   recipe's legacy inline geolocator `sed`/`rm` lines from both `prebuild:`
-   blocks; keep only `patch_pub_cache_repro.sh` (jni).
+4. Confirm the clean `vX.Y.Z+N` tag and the `vX.Y.Z+N--release` tag point to
+   the same commit the recipe pins (`git rev-list -n 1` both); if assets are
+   re-cut under an existing version, move the clean tag to the rebuilt commit.
 
 ## Not solved by reproducible builds
 
@@ -110,7 +110,7 @@ Verification passing does **not** make the app includable. Resolved in source:
 `geolocator_android` is now a vendored GMS-free fork at
 `packages/geolocator_android` (wired via `dependency_overrides`), so release
 and F-Droid APKs no longer link `play-services-location`. The v0.9.26 recipe
-still needs its legacy inline patch because it pins commit `b3a395c…`.
+pins the vendored-fork commit `b3f7eda…`, with no inline geolocator patch.
 
 Still open from the F-Droid dependency/behaviour audit:
 
