@@ -21,9 +21,13 @@
 # Nominatim Geocoding
 -keep class com.nominatim.** { *; }
 
-# General Flutter rule
--keep class io.flutter.** { *; }
--keep class io.flutter.embedding.** { *; }
+# Flutter plugins (JNI registration). Do NOT blanket-keep io.flutter.** :
+# that pins io.flutter.embedding.engine.deferredcomponents
+# .PlayStoreDeferredComponentManager, which references the proprietary
+# com.google.android.play.core.* (deferred components / split install —
+# unused here) and makes F-Droid's check-apk scanner reject the APK.
+# JNI-critical embedding classes are kept by the embedding AAR's own
+# consumer ProGuard rules.
 -keep class io.flutter.plugins.GeneratedPluginRegistrant { *; }
 
 # Prevent stripping of model classes used in JSON serialization
@@ -37,9 +41,8 @@
     public static ** valueOf(java.lang.String);
 }
 
-# Google Play Core: the Flutter engine classes kept above
-# (FlutterPlayStoreSplitApplication, PlayStoreDeferredComponentManager)
-# reference Play Core, but the proprietary play-core libraries are not
-# depended on. Deferred components are never enabled, so those classes are
-# never loaded at runtime; suppress R8's missing-class errors for them.
+# Google Play Core: the Flutter embedding references Play Core split-install
+# classes for deferred components, which this app never enables, and the
+# com.google.android.play group is excluded in build.gradle.kts. Tell R8
+# not to warn about the absent references.
 -dontwarn com.google.android.play.core.**

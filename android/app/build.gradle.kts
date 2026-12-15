@@ -166,6 +166,19 @@ dependencies {
     // used), and F-Droid rejects proprietary dependencies. Do not re-add.
 }
 
+// F-Droid: Flutter's embedding transitively pulls Google Play Core
+// (deferred components / split install — com.google.android.play.core.*),
+// which F-Droid's check-apk scanner rejects as a proprietary Google
+// dependency. This app uses no deferred components and its Application
+// class is plain android.app.Application, so drop the whole
+// com.google.android.play group; those code paths are never reached.
+// Exclusion (not just shrinking) is what removes the classes: R8 keeps
+// referenced classes otherwise. See android/app/proguard-rules.pro
+// (-dontwarn for the embedding's dangling references).
+configurations.all {
+    exclude(group = "com.google.android.play")
+}
+
 tasks.matching {
     it.name in setOf(
         "validateSigningRelease",

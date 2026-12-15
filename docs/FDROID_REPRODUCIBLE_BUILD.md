@@ -51,6 +51,13 @@ Hard rules that follow from this:
   GitHub tag, so templating cannot express our tag scheme.
 - For the same reason `AutoUpdateMode: None`: every release needs a manual
   fdroiddata metadata bump (two new build blocks, `CurrentVersion*`).
+- fdroiddata's `check apk` scanner rejects proprietary Play Core classes
+  (`com.google.android.play.core.*`) that Flutter's embedding pulls in for
+  deferred components. Keep the `com.google.android.play` exclusion in
+  `android/app/build.gradle.kts` and the narrowed keeps in
+  `proguard-rules.pro` (no blanket `io.flutter.**`); the app uses plain
+  `android.app.Application` and no deferred components. Guarded by
+  `test/no_play_core_dependency_test.dart`.
 - `commit:` must be the full SHA of the clean `vX.Y.Z+N` tag
   (`git rev-list -n 1 vX.Y.Z+N`). The publish job creates that tag on the
   same commit the `--release` workflow built, so `%ct` — and therefore
