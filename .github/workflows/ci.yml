@@ -209,6 +209,15 @@ jobs:
     timeout-minutes: 60
     needs: analyze-and-test
     env:
+      # Reproducible-build parity with the F-Droid recipe
+      # (docs/FDROID_REPRODUCIBLE_BUILD.md): UTC + C.UTF-8 everywhere, and
+      # PUB_CACHE inside the checkout so plugin paths recorded by pub get
+      # match the recipe's. SOURCE_DATE_EPOCH is set from the commit below
+      # (fdroidserver derives the same value from the app's git history).
+      TZ: UTC
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      PUB_CACHE: ${{ github.workspace }}/.pub-cache
       # Gradle validates these at `validateSigningRelease` / `packageRelease`.
       # See android/app/build.gradle.kts and build_release.ps1 for the local
       # equivalents. Never commit the keystore itself.
@@ -222,6 +231,9 @@ jobs:
       TITHI_RELEASE_KEY_PASSWORD: ${{ secrets.TITHI_RELEASE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Pin reproducible build clock
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
         with:
@@ -255,6 +267,39 @@ jobs:
       - name: Print toolchain versions
         run: flutter --version
 
+      # Reproducible builds: align every path that can leak into an APK with
+      # the F-Droid buildserver's. SDK home is /opt/android-sdk there, and
+      # the flutter srclib lives at /home/vagrant/build/srclib/flutter; the
+      # recipe builds the app at this job's default checkout path
+      # (/home/runner/work/Tithi-App/Tithi-App), which already matches.
+      - name: Align Android SDK path
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ -e /opt/android-sdk ] && [ ! -L /opt/android-sdk ]; then
+            sudo rm -rf /opt/android-sdk
+          fi
+          sudo ln -sfn "$sdk" /opt/android-sdk
+          echo "ANDROID_HOME=/opt/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=/opt/android-sdk" >> "$GITHUB_ENV"
+
+      - name: Align Flutter SDK path
+        run: |
+          set -euo pipefail
+          flutter_root="$(dirname "$(dirname "$(readlink -f "$(command -v flutter)")")")"
+          sudo mkdir -p /home/vagrant/build/srclib
+          sudo ln -sfn "$flutter_root" /home/vagrant/build/srclib/flutter
+          echo "/home/vagrant/build/srclib/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Record toolchain for verification diffs
+        run: |
+          set -euo pipefail
+          /home/vagrant/build/srclib/flutter/bin/flutter --version
+          java -version
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list_installed 2>/dev/null \
+            | grep -E "ndk;|platforms;android|build-tools;" || true
+          ls "$ANDROID_HOME/ndk"
+
       # Cache only the NDK this Flutter SDK provisions. Caching all of
       # $ANDROID_HOME/ndk would archive the three preinstalled toolchains and
       # evict the Gradle caches; the image does not ship every version Flutter
@@ -287,6 +332,17 @@ jobs:
           path: ${{ steps.ndk.outputs.path }}
           key: ${{ runner.os }}-ndk-${{ steps.ndk.outputs.version }}
 
+      # packages/jyotish pins this exact NDK version; the F-Droid recipe
+      # installs the same one. Only download when the runner image lacks it.
+      - name: Install jyotish NDK 28.2.13676358 if missing
+        run: |
+          set -euo pipefail
+          ndk_dir="$ANDROID_HOME/ndk/28.2.13676358"
+          if [ ! -d "$ndk_dir" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+          fi
+
       # Fail before spending time on a build we know cannot be signed.
       - name: Verify release signing secrets
         env:
@@ -304,8 +360,21 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$GITHUB_WORKSPACE/tithi-release.jks"
           test -s "$GITHUB_WORKSPACE/tithi-release.jks"
 
+      # --enforce-lockfile and an in-checkout PUB_CACHE, identical to the
+      # F-Droid recipe, so both sides resolve the same dependency set from
+      # the same paths. The aligned Flutter path is used on purpose: the
+      # recipe invokes its srclib Flutter the same way.
       - name: Install dependencies
-        run: flutter pub get
+        run: |
+          set -euo pipefail
+          export PUB_CACHE="$GITHUB_WORKSPACE/.pub-cache"
+          /home/vagrant/build/srclib/flutter/bin/flutter config --no-analytics
+          /home/vagrant/build/srclib/flutter/bin/flutter pub get --enforce-lockfile
+
+      # jni's native library otherwise gets a path-derived build-id; the
+      # recipe runs this same script before building.
+      - name: Patch pub cache for reproducible build
+        run: bash tool/fdroid/patch_pub_cache_repro.sh "$GITHUB_WORKSPACE/.pub-cache"
 
       # Two ABIs only: physical devices (arm64) and x86_64 tablets/emulators.
       # Maven Central rate-limits shared runner IPs (HTTP 429). Gradle then
@@ -313,43 +382,59 @@ jobs:
       # with "Could not resolve ...", so one transient rate limit used to kill
       # a signed release. Retry only that download class of failure, with
       # backoff; a real build/signing error fails on the first attempt.
+      # One ABI per build from a clean build dir, mirroring the F-Droid
+      # recipe's separate build blocks (each starts from a fresh clone):
+      # a combined invocation previously saved roughly half the job time,
+      # but identical inputs must produce identical outputs either way, and
+      # per-ABI builds keep the two sides structurally the same build.
       - name: Build release APKs (arm64-v8a + x86_64)
         run: |
           set -euo pipefail
-          attempts=3
-          for attempt in $(seq 1 "$attempts"); do
-            rm -rf build/app/outputs/flutter-apk
-            log="${RUNNER_TEMP:-/tmp}/apk-build-${attempt}.log"
-            # pipefail keeps flutter's exit status through tee, so the `if`
-            # sees a real failure while the log still streams to the job.
-            if flutter build apk --release --no-pub --split-per-abi \
-                --target-platform android-arm64,android-x64 2>&1 | tee "$log"; then
-              break
-            fi
-            if [ "$attempt" -eq "$attempts" ] || \
-               ! grep -Eq 'HTTP 429|Too Many Requests|Could not resolve|Could not (GET|get resource|download)|Failed to download|Connection reset|Read timed out|Gradle threw an error while downloading' "$log"; then
-              echo "::error::Release APK build failed on attempt $attempt (not retryable or out of attempts)."
-              exit 1
-            fi
-            delay=$((15 * 2 ** (attempt - 1)))
-            echo "::warning::Gradle dependency download was throttled; retrying in ${delay}s (attempt $((attempt + 1))/$attempts)."
-            sleep "$delay"
-          done
+          umask 022
+          export PUB_CACHE="$GITHUB_WORKSPACE/.pub-cache"
+          flutter_bin=/home/vagrant/build/srclib/flutter/bin/flutter
           mkdir -p release-apks
-          # One Gradle invocation for both ABIs: gradle.properties caps
-          # org.gradle.workers.max at 2, so two sequential builds roughly
-          # double the job time. Copy explicit file names so a Flutter naming
-          # change fails here instead of shipping the wrong ABI.
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
-            release-apks/tithi-arm64-v8a-release.apk
-          cp build/app/outputs/flutter-apk/app-x86_64-release.apk \
-            release-apks/tithi-x86_64-release.apk
+          build_one() {
+            local target="$1" apk="$2"
+            local attempts=3
+            for attempt in $(seq 1 "$attempts"); do
+              rm -rf build .dart_tool/flutter_build
+              local log="${RUNNER_TEMP:-/tmp}/apk-build-${target}-${attempt}.log"
+              # pipefail keeps flutter's exit status through tee, so the `if`
+              # sees a real failure while the log still streams to the job.
+              if "$flutter_bin" build apk --release --no-pub --split-per-abi \
+                  --target-platform "$target" 2>&1 | tee "$log"; then
+                cp "build/app/outputs/flutter-apk/$apk" "release-apks/${apk/app-/tithi-}"
+                return 0
+              fi
+              if [ "$attempt" -eq "$attempts" ] || \
+                 ! grep -Eq 'HTTP 429|Too Many Requests|Could not resolve|Could not (GET|get resource|download)|Failed to download|Connection reset|Read timed out|Gradle threw an error while downloading' "$log"; then
+                echo "::error::Release APK build ($target) failed on attempt $attempt (not retryable or out of attempts)."
+                return 1
+              fi
+              local delay=$((15 * 2 ** (attempt - 1)))
+              echo "::warning::Gradle dependency download was throttled; retrying in ${delay}s (attempt $((attempt + 1))/$attempts)."
+              sleep "$delay"
+            done
+            return 1
+          }
+          build_one android-arm64 app-arm64-v8a-release.apk
+          build_one android-x64 app-x86_64-release.apk
+
+      - name: Record APK checksums
+        run: |
+          set -euo pipefail
+          cd release-apks
+          sha256sum *.apk | tee SHA256SUMS
+          { echo '```'; cat SHA256SUMS; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4
         with:
           name: tithi-release-${{ github.sha }}
-          path: release-apks/*.apk
+          path: |
+            release-apks/*.apk
+            release-apks/SHA256SUMS
           if-no-files-found: error
           retention-days: 7
 

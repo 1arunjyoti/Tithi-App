@@ -14,6 +14,14 @@ plugins {
 // so they install side by side instead of replacing a release install.
 val baseApplicationId = "app.tithi.pro"
 
+// F-Droid reproducible builds compile this module unsigned; F-Droid copies
+// the signature from the published GitHub APK only after its rebuild is
+// byte-identical (see docs/FDROID_REPRODUCIBLE_BUILD.md). The fdroiddata
+// recipe passes -Ptithi.fdroid=true (FDROID_BUILD=true also works).
+val fdroidBuild =
+    providers.gradleProperty("tithi.fdroid").orNull == "true" ||
+        System.getenv("FDROID_BUILD") == "true"
+
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
@@ -110,7 +118,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("release")
+            // Unsigned only for the F-Droid verification rebuild; every other
+            // release build must be signed (validateSigningRelease enforces it).
+            if (!fdroidBuild) {
+                signingConfig = signingConfigs.getByName("release")
+            }
 
             ndk {
                 debugSymbolLevel = "SYMBOL_TABLE"
@@ -155,12 +167,9 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
-    // Required by Flutter's Play Store deferred components integration
-    // (FlutterPlayStoreSplitApplication / PlayStoreDeferredComponentManager).
-    implementation("com.google.android.play:feature-delivery:2.1.0")
-    // App update APIs (separate from split-install classes above).
-    implementation("com.google.android.play:app-update:2.1.0")
-    implementation("com.google.android.play:app-update-ktx:2.1.0")
+    // No com.google.android.play:* Play Core libraries: they are proprietary,
+    // nothing in the app references them (Flutter deferred components are not
+    // used), and F-Droid rejects proprietary dependencies. Do not re-add.
 }
 
 tasks.matching {
@@ -171,6 +180,9 @@ tasks.matching {
     )
 }.configureEach {
     doFirst {
+        if (fdroidBuild) {
+            return@doFirst
+        }
         val missingValues = missingReleaseSigningValues()
         if (missingValues.isNotEmpty()) {
             throw GradleException(

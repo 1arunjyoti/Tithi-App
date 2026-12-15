@@ -144,5 +144,6 @@ tests/docs, dependency bumps, generated files.
 | Festival artwork budget (800px / 200 KB) | `docs/FESTIVAL_ARTWORK_GUIDE.md` |
 | Surya Siddhanta calibration | `docs/SURYA_SIDDHANTA_CALIBRATION.md` |
 | Release / versioning | `docs/RELEASE_GUIDE.md` |
+| F-Droid reproducible build | `docs/FDROID_REPRODUCIBLE_BUILD.md`, recipe in `docs/fdroid/app.tithi.pro.yml` |
 | jyotish FFI / native build | `packages/jyotish/AGENTS.md` |
 | Why web stays deleted | `docs/web-removal/BASELINE.md` |

@@ -53,11 +53,18 @@ target_link_libraries(swisseph
 )
 
 # Keep the shared library compatible with Android devices that use 16 KB pages.
+# --build-id=none: the default build-id hashes in the build path, which
+# breaks F-Droid reproducible builds (docs/FDROID_REPRODUCIBLE_BUILD.md).
 target_link_options(swisseph PRIVATE
     "-Wl,-z,max-page-size=16384"
     "-Wl,-z,common-page-size=16384"
+    "-Wl,--build-id=none"
 )
 
-# Compiler flags for position-independent code
-target_compile_options(swisseph PRIVATE -fPIC -O2)
+# Compiler flags for position-independent code. -ffile-prefix-map keeps any
+# __FILE__ expansions relative to the package root instead of embedding the
+# absolute checkout path (which differs between CI and F-Droid).
+target_compile_options(swisseph PRIVATE -fPIC -O2 -Wdate-time
+    "-ffile-prefix-map=${JYOTISH_PACKAGE_ROOT}=."
+)
 

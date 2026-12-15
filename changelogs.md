@@ -17,6 +17,9 @@ Format:
 - <key behaviour or constraint>
 - <where it lives: files / services / providers>
 ```
+## 2026-12-15 - 0.9.26+55
+
+### Reproducible build testing
 
 ## 2026-12-09 - 0.9.25+54
 
