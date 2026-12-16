@@ -12,4 +12,4 @@ Features:
 
 Privacy notes: core calculations never leave your device. Place lookup is offline-first and online lookup is off by default: only if you enable Online place lookup in Settings do place-name fallback (OpenStreetMap Nominatim), place search and the location picker's OpenStreetMap tiles use the network, sharing coordinates, search text and approximate map viewports with OpenStreetMap. Location uses Android's built-in LocationManager (no Google Play Services), with a bundled offline city index tried first. There is no in-app updater: F-Droid delivers updates.
 
-Tithi is free software under the GNU AGPL v3; asset licences are documented in docs/ASSET_LICENSES.md in the source repository.
+Tithi is free software under the GNU Affero General Public License v3 only (AGPL-3.0-only); asset licences are documented in docs/ASSET_LICENSES.md in the source repository.

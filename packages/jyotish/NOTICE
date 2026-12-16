@@ -1,7 +1,7 @@
 # Third-party notices
 
 Tithi and the `jyotish` wrapper in this directory are distributed under the
-GNU Affero General Public License, version 3 (AGPLv3). See `LICENSE` at the
+GNU Affero General Public License version 3 only (AGPL-3.0-only). See `LICENSE` at the
 repository root and in this directory. That choice is not optional: the app
 bundles Swiss Ephemeris, whose free edition is AGPLv3.
 

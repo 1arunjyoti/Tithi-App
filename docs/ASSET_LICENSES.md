@@ -9,8 +9,12 @@ an oversight.
 
 ## App code and project data — AGPL-3.0-only
 
-- All Dart/Kotlin/Gradle source in this repository: **GNU AGPL v3**
-  (root [`license`](../license) file; recipe `License: AGPL-3.0-only`).
+- First-party Dart/Kotlin/Gradle source in this repository: **GNU Affero
+  General Public License v3 only (AGPL-3.0-only)** (root
+  [`LICENSE`](../LICENSE) file; recipe `License: AGPL-3.0-only`).
+  Vendored third-party packages keep their own licences — see
+  `packages/jyotish/NOTICE` for the Swiss Ephemeris choice below and the
+  `geolocator_android` entry under Third-party dependencies.
 - Project-authored data compiled or curated for the app, distributed
   under the same AGPL-3.0-only terms:
   - `assets/festivals.json` — festival calendar rules (project-authored).
@@ -80,19 +84,23 @@ imagery is bundled.
 ## Map data derived from LGD boundaries
 
 - `assets/map_data/india_boundary.geojson` — India's national outline
-  used by the location-picker overlay. Source recorded in the file
-  itself: dissolved from LGD (Local Government Directory) state + UT
-  polygons (`properties.source`). The geometry is factual administrative
-  boundary data transformed into a single-country outline for the app;
-  the compilation is distributed under AGPL-3.0-only above. No separate
-  third-party licence text is bundled; if LGD/data.gov.in terms are
-  later pinned down, record them here.
+  used by the location-picker overlay. **Built by the maintainer for
+  this project** by dissolving LGD (Local Government Directory) state +
+  UT polygons into a single-country outline (provenance recorded in the
+  file itself, feature `properties.source`). The geometry is factual
+  administrative boundary data; this compilation is distributed under
+  AGPL-3.0-only above, while the underlying LGD polygons remain subject
+  to LGD/data.gov.in terms.
 
 ## Third-party dependencies (not repo assets)
 
 Pub dependencies keep their own licences (`pubspec.lock`); two carry
 data worth naming for reviewers:
 
+- Vendored `packages/geolocator_android` (fork of Baseflow's plugin with
+  the Play Services fused provider removed): **MIT** — upstream
+  `LICENSE` (© 2018 Baseflow) preserved in that directory; the fork adds
+  no additional licence terms.
 - `timezone_finder` bundles timezone boundary data under the **ODbL**.
 - Map tiles and Nominatim are network services (OpenStreetMap), credited
   in-app; see the recipe's `AntiFeatures: Tracking` disclosure. Tiles are
