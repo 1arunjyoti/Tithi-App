@@ -609,7 +609,7 @@
   "@privacyYourDataStays": {
     "description": "Privacy policy section title"
   },
-  "privacyYourDataDesc": "Tithi is designed with a privacy-first, offline-first architecture. All astronomical calculations, calendar generation, event processing happen directly on your device and the app keeps working without a network. We do not collect, store, or transmit your personal data to any external servers.",
+  "privacyYourDataDesc": "Tithi is privacy-first: all astronomical calculations, calendar generation and event processing happen on your device, and the app contains no account system, analytics or advertising trackers. Place lookup is offline-first and its online half is off by default: only when you turn on Online place lookup in Settings does Tithi share your coordinates, typed place names and approximate map viewports with OpenStreetMap (Nominatim and its tile servers) to name and find places. Nothing else leaves your device.",
   "@privacyYourDataDesc": {
     "description": "Privacy policy - data stays local explanation"
   },
@@ -617,7 +617,7 @@
   "@privacyLocationUsage": {
     "description": "Privacy policy section title"
   },
-  "privacyLocationDesc": "We request access to your location solely to calculate accurate Tithi, Nakshatra, and sunrise/sunset timings, which depend on your specific geographic coordinates. Your location data is processed locally by the app and is never shared with third parties or stored on our servers.",
+  "privacyLocationDesc": "We request location access to calculate accurate Tithi, Nakshatra and sunrise/sunset timings for your coordinates, which are stored only on this device (in a private on-device database). The bundled offline city index names a GPS fix first. Only if you turn on Online place lookup in Settings is a fix the index cannot name sent to OpenStreetMap's Nominatim service, and only then does the location picker load OpenStreetMap tiles for the area you view (with the toggle off it shows none). Tapping Temples opens your maps app with a search near your current place. When online lookup is on, OpenStreetMap receives your IP address with these requests and can observe which places you look up and view. We run no servers of our own and receive none of this data.",
   "@privacyLocationDesc": {
     "description": "Privacy policy - location usage explanation"
   },
@@ -625,7 +625,7 @@
   "@privacyOffline": {
     "description": "Privacy policy section title"
   },
-  "privacyOfflineDesc": "The app works completely offline. It contains the Swiss Ephemeris data required for high-precision planetary calculations embedded within the app itself.",
+  "privacyOfflineDesc": "The core Panchang — all calculations, the calendar, festivals, notifications and home-screen widgets — works completely offline, with the Swiss Ephemeris data embedded in the app. Place search uses the bundled offline city index by default; only the optional online lookup (place-name fallback, place search and map tiles) needs a network connection, and it stays off until you enable it in Settings.",
   "@privacyOfflineDesc": {
     "description": "Privacy policy - offline functionality explanation"
   },
@@ -637,7 +637,10 @@
   "@privacyOpenSourceDesc": {
     "description": "Privacy policy - open source explanation"
   },
-  "lastUpdated": "Last Updated: October 2026",
+  "onlinePlaceLookup": "Online place lookup",
+  "onlinePlaceLookupSubtitle": "Off by default. When on, place names, search and map tiles use OpenStreetMap; the bundled offline city index is always tried first.",
+  "mapTilesOfflineHint": "Map tiles are off — enable Online place lookup in Settings to see streets.",
+  "lastUpdated": "Last Updated: December 2026",
   "@lastUpdated": {
     "description": "Privacy policy last updated date"
   },
@@ -2188,84 +2191,6 @@
     "placeholders": {
       "time": { "type": "String", "example": "12:16 PM" }
     }
-  },
-  "checkForUpdates": "Check for updates",
-  "@checkForUpdates": {
-    "description": "Action to check GitHub releases for a newer app version"
-  },
-  "checkingForUpdates": "Checking for updates…",
-  "@checkingForUpdates": {
-    "description": "Status shown while contacting GitHub releases"
-  },
-  "appUpToDate": "You're up to date",
-  "@appUpToDate": {
-    "description": "Status shown when no newer release exists"
-  },
-  "updateAvailable": "Update available",
-  "@updateAvailable": {
-    "description": "Status shown when a newer release exists"
-  },
-  "updateAvailableVersion": "Version {version} is available",
-  "@updateAvailableVersion": {
-    "description": "Subtitle announcing the available release version",
-    "placeholders": {
-      "version": { "type": "String", "example": "0.6.0" }
-    }
-  },
-  "youHaveLatestVersion": "You have the latest version",
-  "@youHaveLatestVersion": {
-    "description": "Message shown when the installed version is current"
-  },
-  "noReleasesPublished": "No releases published yet",
-  "@noReleasesPublished": {
-    "description": "Message shown when GitHub has no releases"
-  },
-  "downloadUpdate": "Download update",
-  "@downloadUpdate": {
-    "description": "Button to download the release APK"
-  },
-  "downloadingUpdate": "Downloading update…",
-  "@downloadingUpdate": {
-    "description": "Status shown while the release APK downloads"
-  },
-  "downloadProgressPercent": "{percent}% downloaded",
-  "@downloadProgressPercent": {
-    "description": "Download progress text",
-    "placeholders": {
-      "percent": { "type": "String", "example": "42" }
-    }
-  },
-  "installUpdate": "Install update",
-  "@installUpdate": {
-    "description": "Button to launch the Android installer for the downloaded APK"
-  },
-  "installingUpdate": "Opening installer…",
-  "@installingUpdate": {
-    "description": "Status shown while handing the APK to the system installer"
-  },
-  "cancellingUpdate": "Cancelling…",
-  "@cancellingUpdate": {
-    "description": "Status shown while an update download is being cancelled"
-  },
-  "updateDownloaded": "Update downloaded",
-  "@updateDownloaded": {
-    "description": "Status shown when the release APK is ready to install"
-  },
-  "updateCheckFailed": "Couldn't check for updates",
-  "@updateCheckFailed": {
-    "description": "Title shown when the update check fails"
-  },
-  "viewReleasesOnGitHub": "View releases on GitHub",
-  "@viewReleasesOnGitHub": {
-    "description": "Link that opens the GitHub releases page"
-  },
-  "releaseNotes": "What's new",
-  "@releaseNotes": {
-    "description": "Heading for the release changelog"
-  },
-  "allowInstallPermissionNote": "Allow installs from Tithi in system settings, then tap Install again.",
-  "@allowInstallPermissionNote": {
-    "description": "Guidance shown when the unknown-apps install permission is missing"
   },
   "enlargeArtworkHint": "Long press to enlarge the artwork",
   "@enlargeArtworkHint": {

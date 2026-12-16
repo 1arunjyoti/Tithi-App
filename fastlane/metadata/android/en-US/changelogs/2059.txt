@@ -1,0 +1,1 @@
+0.9.30: Online place lookup is now opt-in and off by default (Settings) with offline-first place naming/search; privacy policy corrected to match. No functional changes to calculations.

@@ -54,7 +54,7 @@ renderer - open it only when changing that rendering itself.
 | Localization | `lib/l10n/*.arb`, then `flutter gen-l10n` |
 | Hive boxes / adapters / type IDs | `core/storage/`, `models/hive_type_ids.dart` |
 | Android home-screen widgets | `services/home_widget.dart`, `features/home_widget/`, `android/app/src/main/kotlin/app/tithi/pro/widget/` |
-| In-app update / sharing / Ask-AI | `services/app_update*`, `services/share*`, `features/ai/`, `services/ai_handoff_service.dart` |
+| In-app update / sharing / Ask-AI | `services/share*`, `features/ai/`, `services/ai_handoff_service.dart` (no in-app updater; updates come from the distribution channel) |
 | Eclipse / solar system / moon / weather | `services/eclipse_service.dart`, `planetary_view_service.dart`, `weather_service.dart`, `features/{eclipse,solar_system,moon,weather}/` |
 | Sankalpa / Bengali / Hindu calendar | `models/sankalpa.dart`, `services/sankalpa_service.dart`, `services/bengali_calendar/`, `services/hindu_calendar_service.dart` |
 

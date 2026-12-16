@@ -1,0 +1,1 @@
+0.9.31: Standard *10+digit ABI-split version codes (602/603) per F-Droid review. Note: installs from 0.9.30 or earlier cannot upgrade in place and need a reinstall.

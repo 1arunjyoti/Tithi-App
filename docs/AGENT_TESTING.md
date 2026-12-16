@@ -122,12 +122,12 @@ When you skip a test, report which command you ran instead.
 | `hindu_calendar_day_test.dart`, `hindu_month_system_test.dart`, `hindu_year_era_test.dart` | Hindu month/era conversion. |
 | `moon_scrub_test.dart`, `solar_system_models_test.dart` | Moon/solar-system views. |
 
-## Notifications, update, AI, misc
+## Notifications, AI, misc
 
 | Test | Covers |
 |---|---|
 | `notification_scheduler_panchang_test.dart` | Scheduler runs the panchang pipeline. |
-| `app_update_service_test.dart`, `app_update_file_test.dart`, `app_update_notifier_test.dart`, `app_update_card_test.dart` | Update check/download/install. |
+| `no_in_app_updater_test.dart` | No self-update, install permission, or update channel; F-Droid `Tracking` disclosure. |
 | `ai_app_target_test.dart`, `ai_context_test.dart`, `ai_section_test.dart`, `ask_ai_sheet_test.dart` | Ask-AI hand-off. |
 | `panchang_widget_payload_test.dart`, `home_widget_card_test.dart` | Android home-widget payload. |
 | `shloka_test.dart` | Daily-wisdom corpus. |

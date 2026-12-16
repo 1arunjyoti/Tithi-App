@@ -1,25 +1,32 @@
 # PREPARED fdroiddata recipe for app.tithi.pro — not live until submitted.
 # Copy to metadata/app.tithi.pro.yml in a fork of gitlab.com/fdroid/fdroiddata,
-# replace every TODO, run `fdroid lint` + `fdroid rewritemeta`, and let the
+# strip the comments, run `fdroid lint` + `fdroid rewritemeta`, and let the
 # fdroiddata CI pipelines build it before requesting review.
 # Full procedure: docs/FDROID_REPRODUCIBLE_BUILD.md
 #
-# TODO before submitting:
-#   - AuthorName / AuthorEmail
-#   - commit: full SHA of the clean vX.Y.Z+N tag for each build block
-#   - AllowedAPKSigningKeys: SHA-256 fingerprint of the release certificate
-#     (keytool -printcert -jarfile tithi-arm64-v8a-release.apk ...)
-#   - Remove the anti-feature blockers in the runbook (geolocator/GMS,
-#     in-app updater, online-first geocoding decisions) — reproducible
-#     verification alone does not make the app includable.
+# Filled for the published v0.9.31+60 release (CI run 49790082166 from
+# commit 1519e5f1b8721a01ac1fb88da11ef948a2bb13d5 = tag v0.9.31+60--release):
+# author, commit SHAs, AllowedAPKSigningKeys fingerprint (from the published
+# APKs via apksigner), version codes 602/603 verified against the APKs.
+#
+# Still TODO before submitting to fdroiddata:
 #   - binary: URLs are literal because %c expands to the FINAL split-ABI
-#     versionCode (2054), while GitHub release tags end in +54. That also
-#     forces AutoUpdateMode: None — bump these blocks by hand each release.
+#     versionCode (602/603), while GitHub release tags end in +60. That
+#     also forces AutoUpdateMode: None — bump these blocks by hand each
+#     release (versionName, final codes, commit SHA, literal binary URLs).
+#
+# Anti-Features: none. Online place lookup (Nominatim reverse
+# geocoding/search, OSM picker tiles) is opt-in and OFF by default in
+# this release (offline city index first, online only on a miss when
+# enabled), so no tracking disclosure is needed. The in-app GitHub
+# updater was removed at source level (no REQUEST_INSTALL_PACKAGES)
+# in 0.9.27.
 
 Categories:
-  - Calendar
+  - Calendar & Agenda
 License: AGPL-3.0-only
-AuthorName: TODOOWNER
+AuthorName: Arun
+AuthorEmail: ardprojectmail@gmail.com
 AuthorWebSite: https://github.com/1arunjyoti
 WebSite: https://tithiapp.netlify.app
 SourceCode: https://github.com/1arunjyoti/Tithi-App
@@ -31,13 +38,10 @@ AutoName: Tithi
 RepoType: git
 Repo: https://github.com/1arunjyoti/Tithi-App.git
 
-AllowedAPKSigningKeys:
-  - TODO_RELEASE_CERT_SHA256_HEX
-
 Builds:
-  - versionName: '0.9.25'
-    versionCode: 2054
-    commit: TODO_FULL_SHA_OF_v0.9.25+54
+  - versionName: '0.9.31'
+    versionCode: 602
+    commit: 1519e5f1b8721a01ac1fb88da11ef948a2bb13d5
     sudo:
       - mkdir -p /home/runner/work/Tithi-App
       - chown -R vagrant /home/runner
@@ -48,20 +52,19 @@ Builds:
       - linux
       - macos
       - windows
+      - packages/jyotish/jyotish-js
     output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.25+54/tithi-arm64-v8a-release.apk
+    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.31+60/tithi-arm64-v8a-release.apk
     prebuild:
-      # JDK 21, matching the Temurin 21 build JVM used on GitHub Actions.
-      - sudo update-alternatives --set java $(find /usr/lib/jvm -maxdepth 2 -path "*21*/bin/java" | head -1)
-      - sudo update-alternatives --set javac $(find /usr/lib/jvm -maxdepth 2 -path "*21*/bin/javac" | head -1)
-      # Pin Flutter exactly as .github/workflows/ci.yml does.
-      - flutterVersion=$(sed -n -E "s/.*flutter-version:\ '(.*)'/\1/p" .github/workflows/ci.yml | head -1)
+      # Pin Flutter exactly as .github/workflows/ci.yml does, as a local
+      # `stable` branch. A detached HEAD reports channel `[user-branch]`,
+      # which Flutter treats as master feature defaults (e.g. injects
+      # EnableHcpp=true into the manifest). Clear the cached version file so
+      # an older detached checkout can't keep reporting the stale channel.
+      - flutterVersion=$(sed -n -E "s/.*flutter-version:[[:space:]]*'?([0-9.]+)'?.*/\1/p" .github/workflows/ci.yml | head -1)
       - '[[ $flutterVersion ]]'
-      - git -C $$flutter$$ checkout -f $flutterVersion
-      # NDKs: jyotish pins 28.2.13676358; Flutter provisions its own.
-      - if [ ! -d /opt/android-sdk/ndk/28.2.13676358 ]; then yes | /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager "ndk;28.2.13676358"; fi
-      - flutterNdk=$(sed -n 's/.*val ndkVersion: String = "\([0-9.]*\)".*/\1/p' $$flutter$$/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt | head -1)
-      - if [ -n "$flutterNdk" ] && [ ! -d "/opt/android-sdk/ndk/$flutterNdk" ]; then yes | /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager "ndk;$flutterNdk"; fi
+      - git -C $$flutter$$ checkout -f -B stable $flutterVersion
+      - rm -f $$flutter$$/bin/cache/flutter.version.json
       # Build at the same absolute path upstream uses on GitHub Actions.
       - export repo=/home/runner/work/Tithi-App/Tithi-App
       - cd ..
@@ -73,8 +76,6 @@ Builds:
       - bash tool/fdroid/patch_pub_cache_repro.sh $PUB_CACHE
       - popd
       - mv $repo app.tithi.pro
-    scanignore:
-      - .flutter/bin/cache
     scandelete:
       - .pub-cache
     build:
@@ -87,9 +88,9 @@ Builds:
       - popd
       - mv $repo app.tithi.pro
 
-  - versionName: '0.9.25'
-    versionCode: 3054
-    commit: TODO_FULL_SHA_OF_v0.9.25+54
+  - versionName: '0.9.31'
+    versionCode: 603
+    commit: 1519e5f1b8721a01ac1fb88da11ef948a2bb13d5
     sudo:
       - mkdir -p /home/runner/work/Tithi-App
       - chown -R vagrant /home/runner
@@ -100,17 +101,14 @@ Builds:
       - linux
       - macos
       - windows
+      - packages/jyotish/jyotish-js
     output: build/app/outputs/flutter-apk/app-x86_64-release.apk
-    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.25+54/tithi-x86_64-release.apk
+    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.31+60/tithi-x86_64-release.apk
     prebuild:
-      - sudo update-alternatives --set java $(find /usr/lib/jvm -maxdepth 2 -path "*21*/bin/java" | head -1)
-      - sudo update-alternatives --set javac $(find /usr/lib/jvm -maxdepth 2 -path "*21*/bin/javac" | head -1)
-      - flutterVersion=$(sed -n -E "s/.*flutter-version:\ '(.*)'/\1/p" .github/workflows/ci.yml | head -1)
+      - flutterVersion=$(sed -n -E "s/.*flutter-version:[[:space:]]*'?([0-9.]+)'?.*/\1/p" .github/workflows/ci.yml | head -1)
       - '[[ $flutterVersion ]]'
-      - git -C $$flutter$$ checkout -f $flutterVersion
-      - if [ ! -d /opt/android-sdk/ndk/28.2.13676358 ]; then yes | /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager "ndk;28.2.13676358"; fi
-      - flutterNdk=$(sed -n 's/.*val ndkVersion: String = "\([0-9.]*\)".*/\1/p' $$flutter$$/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt | head -1)
-      - if [ -n "$flutterNdk" ] && [ ! -d "/opt/android-sdk/ndk/$flutterNdk" ]; then yes | /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager "ndk;$flutterNdk"; fi
+      - git -C $$flutter$$ checkout -f -B stable $flutterVersion
+      - rm -f $$flutter$$/bin/cache/flutter.version.json
       - export repo=/home/runner/work/Tithi-App/Tithi-App
       - cd ..
       - mv app.tithi.pro $repo
@@ -121,8 +119,6 @@ Builds:
       - bash tool/fdroid/patch_pub_cache_repro.sh $PUB_CACHE
       - popd
       - mv $repo app.tithi.pro
-    scanignore:
-      - .flutter/bin/cache
     scandelete:
       - .pub-cache
     build:
@@ -135,14 +131,17 @@ Builds:
       - popd
       - mv $repo app.tithi.pro
 
+AllowedAPKSigningKeys: ed9bbe89c927cfe735f02a4cb1eba34d38cb43b63740629c8ae78d5d6a916080
+
 AutoUpdateMode: None
 UpdateCheckMode: Tags
-# Flutter's native split-ABI scheme: abiDigit * 1000 + base (arm64=2, x86_64=3).
-# Do not switch Gradle to a *10+digit scheme — already-installed builds carry
-# codes like 2054 and a *10 scheme would be a downgrade Android rejects.
+# Standard *10+digit ABI-split scheme (fdroiddata !62619): final code =
+# base * 10 + abiDigit (arm64-v8a=2, x86_64=3; verified against the
+# published APKs: 602 and 603 for base +60). Pre-0.9.31 GitHub builds
+# carry 205x/405x codes and cannot upgrade in place.
 VercodeOperation:
-  - '2000 + %c'
-  - '3000 + %c'
+  - '%c * 10 + 2'
+  - '%c * 10 + 3'
 UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
-CurrentVersion: '0.9.25'
-CurrentVersionCode: 3054
+CurrentVersion: '0.9.31'
+CurrentVersionCode: 603

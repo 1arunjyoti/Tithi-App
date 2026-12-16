@@ -84,6 +84,17 @@ final locationEnabledProvider = FutureProvider<bool>((ref) async {
   return service.isLocationEnabled();
 });
 
+/// Whether online place lookup is opted in (Nominatim reverse geocode/
+/// search in the service; OSM tiles in the location picker).
+///
+/// Defaults false: a fresh install makes no place-service network calls.
+/// The picker watches this for its tile layer, so flipping the settings
+/// toggle (service setter + invalidate) updates the map live.
+final onlinePlaceLookupEnabledProvider = FutureProvider<bool>((ref) async {
+  await ref.watch(locationInitProvider.future);
+  return ref.read(locationServiceProvider).onlinePlaceLookupEnabled;
+});
+
 /// Provider for first launch check
 final isFirstLaunchProvider = FutureProvider<bool>((ref) async {
   await ref.watch(locationInitProvider.future);

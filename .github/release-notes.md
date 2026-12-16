@@ -1,7 +1,4 @@
-# Tithi 0.9.26+55
+# Tithi 0.9.31+60
 
-- Reproducible build test
-- Fix: Moon disc follows the live instant, not the sunrise sample
-- Amavasya/Purnima markers keep one day on the home card
-- Calendar secondary numeral corner-anchored top-right
-- New: Fade scrim under the floating nav pill
+- ABI-split version codes switched to the standard *10+digit scheme (arm64 602 / x86_64 603) at F-Droid review request. Note: installs from 0.9.30 or earlier (codes 205x/405x) cannot upgrade in place and need a reinstall
+- Includes 0.9.30: online place lookup opt-in and off by default (offline-first), corrected privacy policy, refreshed screenshots

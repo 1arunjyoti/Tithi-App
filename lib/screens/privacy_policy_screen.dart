@@ -29,7 +29,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
               title: l10n?.privacyYourDataStays ?? 'Your Data Stays With You',
               content:
                   l10n?.privacyYourDataDesc ??
-                  'Tithi is designed with a privacy-first, offline-first architecture. All astronomical calculations, calendar generation, and event processing happen directly on your device. We do not collect, store, or transmit your personal data to any external servers.',
+                  'Tithi is privacy-first: all astronomical calculations, calendar generation and event processing happen on your device, and the app contains no account system, analytics or advertising trackers. Place lookup is offline-first and its online half is off by default: only when you turn on Online place lookup in Settings does Tithi share your coordinates, typed place names and approximate map viewports with OpenStreetMap (Nominatim and its tile servers) to name and find places. Nothing else leaves your device.',
               icon: Icons.offline_bolt_rounded,
             ),
             const SizedBox(height: AppSpacing.s16),
@@ -38,7 +38,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
               title: l10n?.privacyLocationUsage ?? 'Location Usage',
               content:
                   l10n?.privacyLocationDesc ??
-                  'We request access to your location solely to calculate accurate Tithi, Nakshatra, and sunrise/sunset timings, which depend on your specific geographic coordinates. Your location data is processed locally by the app and is never shared with third parties or stored on our servers.',
+                  'We request location access to calculate accurate Tithi, Nakshatra and sunrise/sunset timings for your coordinates, which are stored only on this device (in a private on-device database). The bundled offline city index names a GPS fix first. Only if you turn on Online place lookup in Settings is a fix the index cannot name sent to OpenStreetMap\'s Nominatim service, and only then does the location picker load OpenStreetMap tiles for the area you view (with the toggle off it shows none). Tapping Temples opens your maps app with a search near your current place. When online lookup is on, OpenStreetMap receives your IP address with these requests and can observe which places you look up and view. We run no servers of our own and receive none of this data.',
               icon: Icons.location_on_rounded,
             ),
             const SizedBox(height: AppSpacing.s16),
@@ -56,7 +56,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
               title: l10n?.privacyOffline ?? 'Offline Functionality',
               content:
                   l10n?.privacyOfflineDesc ??
-                  'The app works completely offline after the initial download. It contains the Swiss Ephemeris data required for high-precision planetary calculations embedded within the app itself.',
+                  'The core Panchang — all calculations, the calendar, festivals, notifications and home-screen widgets — works completely offline, with the Swiss Ephemeris data embedded in the app. Place search uses the bundled offline city index by default; only the optional online lookup (place-name fallback, place search and map tiles) needs a network connection, and it stays off until you enable it in Settings.',
               icon: Icons.signal_wifi_off_rounded,
             ),
             const SizedBox(height: AppSpacing.s16),
@@ -71,7 +71,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             const SizedBox(height: 48),
             Center(
               child: Text(
-                l10n?.lastUpdated ?? 'Last Updated: October 2026',
+                l10n?.lastUpdated ?? 'Last Updated: December 2026',
                 style: context.textTheme.labelSmall?.copyWith(
                   color: context.hintInk,
                 ),

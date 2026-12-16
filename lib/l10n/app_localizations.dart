@@ -945,7 +945,7 @@ abstract class AppLocalizations {
   /// Privacy policy - data stays local explanation
   ///
   /// In en, this message translates to:
-  /// **'Tithi is designed with a privacy-first, offline-first architecture. All astronomical calculations, calendar generation, event processing happen directly on your device and the app keeps working without a network. We do not collect, store, or transmit your personal data to any external servers.'**
+  /// **'Tithi is privacy-first: all astronomical calculations, calendar generation and event processing happen on your device, and the app contains no account system, analytics or advertising trackers. Place lookup is offline-first and its online half is off by default: only when you turn on Online place lookup in Settings does Tithi share your coordinates, typed place names and approximate map viewports with OpenStreetMap (Nominatim and its tile servers) to name and find places. Nothing else leaves your device.'**
   String get privacyYourDataDesc;
 
   /// Privacy policy section title
@@ -957,7 +957,7 @@ abstract class AppLocalizations {
   /// Privacy policy - location usage explanation
   ///
   /// In en, this message translates to:
-  /// **'We request access to your location solely to calculate accurate Tithi, Nakshatra, and sunrise/sunset timings, which depend on your specific geographic coordinates. Your location data is processed locally by the app and is never shared with third parties or stored on our servers.'**
+  /// **'We request location access to calculate accurate Tithi, Nakshatra and sunrise/sunset timings for your coordinates, which are stored only on this device (in a private on-device database). The bundled offline city index names a GPS fix first. Only if you turn on Online place lookup in Settings is a fix the index cannot name sent to OpenStreetMap\'s Nominatim service, and only then does the location picker load OpenStreetMap tiles for the area you view (with the toggle off it shows none). Tapping Temples opens your maps app with a search near your current place. When online lookup is on, OpenStreetMap receives your IP address with these requests and can observe which places you look up and view. We run no servers of our own and receive none of this data.'**
   String get privacyLocationDesc;
 
   /// Privacy policy section title
@@ -969,7 +969,7 @@ abstract class AppLocalizations {
   /// Privacy policy - offline functionality explanation
   ///
   /// In en, this message translates to:
-  /// **'The app works completely offline. It contains the Swiss Ephemeris data required for high-precision planetary calculations embedded within the app itself.'**
+  /// **'The core Panchang — all calculations, the calendar, festivals, notifications and home-screen widgets — works completely offline, with the Swiss Ephemeris data embedded in the app. Place search uses the bundled offline city index by default; only the optional online lookup (place-name fallback, place search and map tiles) needs a network connection, and it stays off until you enable it in Settings.'**
   String get privacyOfflineDesc;
 
   /// Privacy policy section title
@@ -984,10 +984,28 @@ abstract class AppLocalizations {
   /// **'Tithi is an open-source project. Our code is publicly available for audit, ensuring that our privacy promises are backed by verifiable transparency. What you see is exactly what you get.'**
   String get privacyOpenSourceDesc;
 
+  /// No description provided for @onlinePlaceLookup.
+  ///
+  /// In en, this message translates to:
+  /// **'Online place lookup'**
+  String get onlinePlaceLookup;
+
+  /// No description provided for @onlinePlaceLookupSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Off by default. When on, place names, search and map tiles use OpenStreetMap; the bundled offline city index is always tried first.'**
+  String get onlinePlaceLookupSubtitle;
+
+  /// No description provided for @mapTilesOfflineHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Map tiles are off — enable Online place lookup in Settings to see streets.'**
+  String get mapTilesOfflineHint;
+
   /// Privacy policy last updated date
   ///
   /// In en, this message translates to:
-  /// **'Last Updated: October 2026'**
+  /// **'Last Updated: December 2026'**
   String get lastUpdated;
 
   /// Legal text shown in about dialog
@@ -3281,114 +3299,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'midpoint {time}'**
   String midpointAt(String time);
-
-  /// Action to check GitHub releases for a newer app version
-  ///
-  /// In en, this message translates to:
-  /// **'Check for updates'**
-  String get checkForUpdates;
-
-  /// Status shown while contacting GitHub releases
-  ///
-  /// In en, this message translates to:
-  /// **'Checking for updates…'**
-  String get checkingForUpdates;
-
-  /// Status shown when no newer release exists
-  ///
-  /// In en, this message translates to:
-  /// **'You\'re up to date'**
-  String get appUpToDate;
-
-  /// Status shown when a newer release exists
-  ///
-  /// In en, this message translates to:
-  /// **'Update available'**
-  String get updateAvailable;
-
-  /// Subtitle announcing the available release version
-  ///
-  /// In en, this message translates to:
-  /// **'Version {version} is available'**
-  String updateAvailableVersion(String version);
-
-  /// Message shown when the installed version is current
-  ///
-  /// In en, this message translates to:
-  /// **'You have the latest version'**
-  String get youHaveLatestVersion;
-
-  /// Message shown when GitHub has no releases
-  ///
-  /// In en, this message translates to:
-  /// **'No releases published yet'**
-  String get noReleasesPublished;
-
-  /// Button to download the release APK
-  ///
-  /// In en, this message translates to:
-  /// **'Download update'**
-  String get downloadUpdate;
-
-  /// Status shown while the release APK downloads
-  ///
-  /// In en, this message translates to:
-  /// **'Downloading update…'**
-  String get downloadingUpdate;
-
-  /// Download progress text
-  ///
-  /// In en, this message translates to:
-  /// **'{percent}% downloaded'**
-  String downloadProgressPercent(String percent);
-
-  /// Button to launch the Android installer for the downloaded APK
-  ///
-  /// In en, this message translates to:
-  /// **'Install update'**
-  String get installUpdate;
-
-  /// Status shown while handing the APK to the system installer
-  ///
-  /// In en, this message translates to:
-  /// **'Opening installer…'**
-  String get installingUpdate;
-
-  /// Status shown while an update download is being cancelled
-  ///
-  /// In en, this message translates to:
-  /// **'Cancelling…'**
-  String get cancellingUpdate;
-
-  /// Status shown when the release APK is ready to install
-  ///
-  /// In en, this message translates to:
-  /// **'Update downloaded'**
-  String get updateDownloaded;
-
-  /// Title shown when the update check fails
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t check for updates'**
-  String get updateCheckFailed;
-
-  /// Link that opens the GitHub releases page
-  ///
-  /// In en, this message translates to:
-  /// **'View releases on GitHub'**
-  String get viewReleasesOnGitHub;
-
-  /// Heading for the release changelog
-  ///
-  /// In en, this message translates to:
-  /// **'What\'s new'**
-  String get releaseNotes;
-
-  /// Guidance shown when the unknown-apps install permission is missing
-  ///
-  /// In en, this message translates to:
-  /// **'Allow installs from Tithi in system settings, then tap Install again.'**
-  String get allowInstallPermissionNote;
 
   /// Accessibility hint on the festival artwork thumbnail
   ///

@@ -467,21 +467,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyYourDataDesc =>
-      'Tithi is designed with a privacy-first, offline-first architecture. All astronomical calculations, calendar generation, event processing happen directly on your device and the app keeps working without a network. We do not collect, store, or transmit your personal data to any external servers.';
+      'Tithi is privacy-first: all astronomical calculations, calendar generation and event processing happen on your device, and the app contains no account system, analytics or advertising trackers. Place lookup is offline-first and its online half is off by default: only when you turn on Online place lookup in Settings does Tithi share your coordinates, typed place names and approximate map viewports with OpenStreetMap (Nominatim and its tile servers) to name and find places. Nothing else leaves your device.';
 
   @override
   String get privacyLocationUsage => 'Location Usage';
 
   @override
   String get privacyLocationDesc =>
-      'We request access to your location solely to calculate accurate Tithi, Nakshatra, and sunrise/sunset timings, which depend on your specific geographic coordinates. Your location data is processed locally by the app and is never shared with third parties or stored on our servers.';
+      'We request location access to calculate accurate Tithi, Nakshatra and sunrise/sunset timings for your coordinates, which are stored only on this device (in a private on-device database). The bundled offline city index names a GPS fix first. Only if you turn on Online place lookup in Settings is a fix the index cannot name sent to OpenStreetMap\'s Nominatim service, and only then does the location picker load OpenStreetMap tiles for the area you view (with the toggle off it shows none). Tapping Temples opens your maps app with a search near your current place. When online lookup is on, OpenStreetMap receives your IP address with these requests and can observe which places you look up and view. We run no servers of our own and receive none of this data.';
 
   @override
   String get privacyOffline => 'Offline Functionality';
 
   @override
   String get privacyOfflineDesc =>
-      'The app works completely offline. It contains the Swiss Ephemeris data required for high-precision planetary calculations embedded within the app itself.';
+      'The core Panchang — all calculations, the calendar, festivals, notifications and home-screen widgets — works completely offline, with the Swiss Ephemeris data embedded in the app. Place search uses the bundled offline city index by default; only the optional online lookup (place-name fallback, place search and map tiles) needs a network connection, and it stays off until you enable it in Settings.';
 
   @override
   String get privacyOpenSource => 'Open Source Transparency';
@@ -491,7 +491,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tithi is an open-source project. Our code is publicly available for audit, ensuring that our privacy promises are backed by verifiable transparency. What you see is exactly what you get.';
 
   @override
-  String get lastUpdated => 'Last Updated: October 2026';
+  String get onlinePlaceLookup => 'Online place lookup';
+
+  @override
+  String get onlinePlaceLookupSubtitle =>
+      'Off by default. When on, place names, search and map tiles use OpenStreetMap; the bundled offline city index is always tried first.';
+
+  @override
+  String get mapTilesOfflineHint =>
+      'Map tiles are off — enable Online place lookup in Settings to see streets.';
+
+  @override
+  String get lastUpdated => 'Last Updated: December 2026';
 
   @override
   String get applicationLegalese =>
@@ -1805,65 +1816,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String midpointAt(String time) {
     return 'midpoint $time';
   }
-
-  @override
-  String get checkForUpdates => 'Check for updates';
-
-  @override
-  String get checkingForUpdates => 'Checking for updates…';
-
-  @override
-  String get appUpToDate => 'You\'re up to date';
-
-  @override
-  String get updateAvailable => 'Update available';
-
-  @override
-  String updateAvailableVersion(String version) {
-    return 'Version $version is available';
-  }
-
-  @override
-  String get youHaveLatestVersion => 'You have the latest version';
-
-  @override
-  String get noReleasesPublished => 'No releases published yet';
-
-  @override
-  String get downloadUpdate => 'Download update';
-
-  @override
-  String get downloadingUpdate => 'Downloading update…';
-
-  @override
-  String downloadProgressPercent(String percent) {
-    return '$percent% downloaded';
-  }
-
-  @override
-  String get installUpdate => 'Install update';
-
-  @override
-  String get installingUpdate => 'Opening installer…';
-
-  @override
-  String get cancellingUpdate => 'Cancelling…';
-
-  @override
-  String get updateDownloaded => 'Update downloaded';
-
-  @override
-  String get updateCheckFailed => 'Couldn\'t check for updates';
-
-  @override
-  String get viewReleasesOnGitHub => 'View releases on GitHub';
-
-  @override
-  String get releaseNotes => 'What\'s new';
-
-  @override
-  String get allowInstallPermissionNote =>
-      'Allow installs from Tithi in system settings, then tap Install again.';
 
   @override
   String get enlargeArtworkHint => 'Long press to enlarge the artwork';

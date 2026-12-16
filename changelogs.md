@@ -17,7 +17,54 @@ Format:
 - <key behaviour or constraint>
 - <where it lives: files / services / providers>
 ```
+## 2026-12-16 - 0.9.31+60
+
+### Standard *10 ABI-split version codes
+
+- Version codes switched from Flutter's native `abiDigit*1000 + base` (2059/4059) to `base*10 + abiDigit` (arm64 602, x86_64 603) at maintainer request on fdroiddata !62619, implemented via the AGP 9 variant API in `android/app/build.gradle.kts` (the legacy `applicationVariants` snippet no longer exists in AGP 9.3). Pre-0.9.31 GitHub installs (205x/405x) cannot upgrade in place — Android treats this as a downgrade — accepted before the F-Droid merge so F-Droid starts on the standard scheme.
+- Paths: `android/app/build.gradle.kts` (`abiCodes` map + `onVariants` override); recipe `VercodeOperation: '%c * 10 + 2' / '%c * 10 + 3'` in the 0.9.31 recipe bump.
+- Regression: `test/no_play_core_dependency_test.dart` pins the digit map and *10 encoding; locally built APKs verified 592/593 at base +59.
+
+## 2026-12-16 - 0.9.30+59
+
+### Online place lookup is opt-in and offline-first
+
+- New Settings toggle `Online place lookup`, off by default: with it off the app makes no place-service network calls — GPS place naming uses the bundled city index only, picker search searches that index, and the picker shows no map tiles (boundary overlay + pin only, with a hint to enable the toggle). Existing installs upgrading also default off (key absent = false), so city labels may become the nearest index city until the user opts in.
+- With the toggle on, reverse geocoding is still offline-first: the bundled index wins whenever it answers and Nominatim fires only on a miss (lazy `NominatimGeocoding.init` keeps mid-session opt-in working without a restart). Forward search keeps its Nominatim path when enabled.
+- Privacy texts (in-app, all locales) and the store listing now describe the default-off behaviour; the F-Droid recipe drops `AntiFeatures: Tracking` at this release's bump (the 0.9.29 pin keeps it).
+- Paths: `lib/services/location_service.dart` (`online_place_lookup_enabled` in the location_settings box, `_searchOfflineCities`, `OnlineReverseGeocoder` test seam), `lib/providers/location_provider.dart` (`onlinePlaceLookupEnabledProvider`), `lib/features/settings/widgets/location_settings.dart`, `lib/screens/location_picker_screen.dart`, `lib/l10n/app_*.arb`.
+- Regression: `test/online_place_lookup_test.dart` (offline-first win, miss-only online call, disabled = zero HTTP + offline search, persisted default-off) plus updated `test/location_fallback_test.dart` search tests opt in explicitly.
+
+## 2026-12-16 - 0.9.29+58
+
+### Disable AGP dependency metadata signing block
+
+- AGP writes a Google-encrypted `Dependency metadata` block (`0x504B4453`, the dependency tree for Play) into signed APKs; nobody but Google can read it and fdroid's scanner counts it as an extra-signing-block problem, failing fdroiddata's `check apk` even with zero code findings. Disable it with `dependenciesInfo { includeInApk = false; includeInBundle = false }` in `android/app/build.gradle.kts`. Constraint: never re-enable — Play-only metadata must not ship in F-Droid/GitHub APKs.
+- Regression: `test/no_play_core_dependency_test.dart` pins both flags; locally signed release APK scans clean (no Problem lines).
+
+## 2026-12-16 - 0.9.28+57
+
+### Remove Google Play Core classes from the APK
+
+- F-Droid's `check apk` scanner flagged proprietary `com.google.android.play.core.*` (split-install/deferred-components) type references pulled in by Flutter's embedding. The app uses no deferred components and its Application class is plain `android.app.Application`, so exclude the whole `com.google.android.play` group in `android/app/build.gradle.kts` and narrow the ProGuard keeps (no blanket `io.flutter.**` keep pinning `PlayStoreDeferredComponentManager`); R8 then shrinks the unused classes away. Verified: release dex has zero Play Core type references, FlutterJNI intact.
+- Regression: `test/no_play_core_dependency_test.dart` pins the Gradle exclusion and narrowed keeps.
+
+## 2026-12-15 - 0.9.27+56
+
+### Remove in-app updater
+
+- The GitHub Releases self-updater is removed entirely - service/provider/UI, the `app.tithi.pro/app_update` Kotlin install channel, `baseBuildNumber` manifest meta-data + Gradle placeholder, the update FileProvider/`filepaths.xml`, and `REQUEST_INSTALL_PACKAGES` - so F-Droid builds contain no self-update path; updates come from F-Droid or a manually downloaded GitHub APK. Do not re-add an updater without an fdroidflavor-gated, opt-in design.
+- Online Nominatim/OSM behaviour is unchanged and disclosed as `AntiFeatures: Tracking` in `docs/fdroid/app.tithi.pro.yml`.
+- Paths: `lib/services/app_update*`, `lib/providers/app_update_provider.dart`, `lib/features/settings/widgets/app_update_settings.dart`, `android/.../MainActivity.kt`, `android/app/src/main/AndroidManifest.xml`, `android/app/build.gradle.kts`.
+- Regression: `test/no_in_app_updater_test.dart` pins the permission/channel/source removal and the recipe `Tracking` disclosure (replaces the deleted updater tests).
+
 ## 2026-12-15 - 0.9.26+55
+
+### Vendored GMS-free geolocator_android fork
+
+- Location always uses Android's platform LocationManager; the proprietary Play Services fused provider and dependency are removed at source level, so release and F-Droid APKs contain no non-free location libraries and no build-time pub-cache patch is needed for geolocator.
+- `packages/geolocator_android` is a fork of upstream 5.2.1 wired through `dependency_overrides` in `pubspec.yaml` (lockfile records the path); rebase manually on upstream updates. `tool/fdroid/patch_pub_cache_repro.sh` now only patches `jni`; the v0.9.26 F-Droid recipe pins the vendored-fork release commit (`b3f7eda`), so no inline geolocator patch remains.
+- Regression: `test/location_fallback_test.dart` (existing location fallback tests) plus `flutter pub get --enforce-lockfile` and `flutter analyze`.
 
 ### Reproducible build testing
 

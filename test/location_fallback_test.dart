@@ -431,6 +431,8 @@ void main() {
         }),
       );
 
+      await service.setOnlinePlaceLookupEnabled(true);
+
       // Act
       final outcome = await service.searchPlaces(
         'new delhi',
@@ -467,6 +469,8 @@ void main() {
         ),
       );
 
+      await service.setOnlinePlaceLookupEnabled(true);
+
       // Act
       final outcome = await service.searchPlaces('दिल्ली');
 
@@ -483,6 +487,7 @@ void main() {
       final service = LocationService(
         httpClient: MockClient((_) async => http.Response('slow down', 429)),
       );
+      await service.setOnlinePlaceLookupEnabled(true);
 
       // Act
       final outcome = await service.searchPlaces('delhi');
@@ -500,6 +505,7 @@ void main() {
       final service = LocationService(
         httpClient: MockClient((_) async => http.Response('boom', 503)),
       );
+      await service.setOnlinePlaceLookupEnabled(true);
 
       // Act
       final outcome = await service.searchPlaces('delhi');
@@ -518,6 +524,7 @@ void main() {
           (_) async => throw http.ClientException('connection refused'),
         ),
       );
+      await service.setOnlinePlaceLookupEnabled(true);
 
       // Act
       final outcome = await service.searchPlaces('delhi');
@@ -536,6 +543,7 @@ void main() {
           (_) async => http.Response('{"not":"a list"}', 200),
         ),
       );
+      await service.setOnlinePlaceLookupEnabled(true);
 
       // Act
       final outcome = await service.searchPlaces('delhi');
@@ -561,6 +569,7 @@ void main() {
           ),
         ),
       );
+      await service.setOnlinePlaceLookupEnabled(true);
 
       // Act
       final outcome = await service.searchPlaces('delhi');

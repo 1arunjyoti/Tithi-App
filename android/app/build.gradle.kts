@@ -14,6 +14,13 @@ plugins {
 // so they install side by side instead of replacing a release install.
 val baseApplicationId = "app.tithi.pro"
 
+// ABI split digits for the *10 version-code scheme (fdroiddata !62619):
+// final code = base * 10 + digit. x86_64 is 3 here (not Flutter's native
+// 4) — the fdroiddata recipe's VercodeOperation must match these. The
+// armeabi-v7a entry is kept for scheme completeness; no such build
+// block is shipped (32-bit-only devices unsupported, as in GitHub).
+val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3)
+
 // F-Droid reproducible builds compile this module unsigned; F-Droid copies
 // the signature from the published GitHub APK only after its rebuild is
 // byte-identical (see docs/FDROID_REPRODUCIBLE_BUILD.md). The fdroiddata
@@ -84,11 +91,6 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        // Flutter's --split-per-abi offsets each output's versionCode by
-        // abiIndex * 1000, but the in-app updater must compare against the
-        // base +N in the GitHub release tag. Publish the pre-offset value in
-        // manifest meta-data so Kotlin can expose it over the update channel.
-        manifestPlaceholders["baseBuildNumber"] = flutter.versionCode.toString()
     }
 
     signingConfigs {
@@ -98,6 +100,16 @@ android {
             keyAlias = releaseKeyAlias
             keyPassword = releaseKeyPassword
         }
+    }
+
+    // F-Droid: AGP otherwise writes a Google-encrypted "Dependency metadata"
+    // block (0x504B4453) into the APK/AAB signing block for Play. Nobody but
+    // Google can read it, and fdroid's scanner counts it as an extra
+    // signing-block problem, failing fdroiddata's check-apk job. Keep it
+    // out of both. Guarded by test/no_play_core_dependency_test.dart.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     buildTypes {
@@ -138,14 +150,29 @@ androidComponents {
         // Set the id on the variant itself instead of using build-type
         // applicationIdSuffix: Flutter copies app build types onto plugin
         // library modules with initWith(), and suffixes are invalid there.
-        // The manifest's ${applicationId} placeholder (FileProvider authority)
-        // follows this value; the Kotlin namespace stays `app.tithi.pro`.
+        // The Kotlin namespace stays `app.tithi.pro`.
         when (variant.name) {
             "debug" -> variant.applicationId.set("$baseApplicationId.debug")
             "profile" -> variant.applicationId.set("$baseApplicationId.profile")
         }
 
         variant.outputs.forEach { output ->
+            // ABI split scheme: override Flutter's *1000 split codes with
+            // base * 10 + abiDigit. This callback is registered after the
+            // Flutter plugin's (plugins block above), so it runs last and
+            // output.versionCode already holds Flutter's encoded value
+            // (flutterDigit * 1000 + base) — strip back to the base.
+            // AGP 9's variant API has no FilterType enum or
+            // ApplicationVariant.versionCode, hence the identifier match
+            // against abiCodes and the division above.
+            val abi =
+                output.filters.firstOrNull { abiCodes.containsKey(it.identifier) }
+                    ?.identifier
+            val abiCode = abiCodes[abi]
+            if (abiCode != null) {
+                output.versionCode.set(output.versionCode.get() % 1000 * 10 + abiCode)
+            }
+
             if (output.outputType == VariantOutputConfiguration.OutputType.SINGLE) {
                 val outputName =
                     "tithi-${output.versionName.get()}+${output.versionCode.get()}-${variant.name}.apk"
@@ -170,6 +197,19 @@ dependencies {
     // No com.google.android.play:* Play Core libraries: they are proprietary,
     // nothing in the app references them (Flutter deferred components are not
     // used), and F-Droid rejects proprietary dependencies. Do not re-add.
+}
+
+// F-Droid: Flutter's embedding transitively pulls Google Play Core
+// (deferred components / split install — com.google.android.play.core.*),
+// which F-Droid's check-apk scanner rejects as a proprietary Google
+// dependency. This app uses no deferred components and its Application
+// class is plain android.app.Application, so drop the whole
+// com.google.android.play group; those code paths are never reached.
+// Exclusion (not just shrinking) is what removes the classes: R8 keeps
+// referenced classes otherwise. See android/app/proguard-rules.pro
+// (-dontwarn for the embedding's dangling references).
+configurations.all {
+    exclude(group = "com.google.android.play")
 }
 
 tasks.matching {

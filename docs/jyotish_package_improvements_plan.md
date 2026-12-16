@@ -711,7 +711,7 @@ observance decisions with native Swiss Ephemeris rise/set results.
   manifest, `libswisseph.so` loads on the process ABI, both native calculators
   are active, and a tithi is computed.
 - Licensing: the AGPLv3 option was chosen and recorded on 2026-10-25
-  (`packages/jyotish/NOTICE`). The repository root `license`, the package
+  (`packages/jyotish/NOTICE`). The repository root `LICENSE`, the package
   `LICENSE` and the docs are AGPLv3; the upstream wrapper's MIT text is
   preserved in `packages/jyotish/LICENSE-MIT-upstream` and still covers the
   upstream portions of the code. `publish_to: none` stays, but for a naming
