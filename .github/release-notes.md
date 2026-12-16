@@ -1,4 +1,6 @@
-# Tithi 0.9.29+58
+# Tithi 0.9.30+59
 
-- Removed AGP's Google-encrypted Dependency metadata signing block flagged by F-Droid's APK scanner — no functional changes
-- Includes 0.9.27/0.9.28: no Play Core classes, no in-app updater, reproducible F-Droid-ready builds; place lookup/search uses OpenStreetMap (Tracking label on F-Droid), all Panchang calculations stay on-device
+- Online place lookup is now opt-in and off by default (Settings): reverse geocoding is offline-first (bundled city index first, OpenStreetMap Nominatim only on a miss when enabled), picker search uses the bundled index while off, and map tiles load only when enabled — fresh installs make no place-service network calls
+- Privacy policy (in-app and website) corrected to disclose the online lookup behaviour accurately; core Panchang stays fully on-device/offline
+- Store listing fixes: festival count corrected to 128, licence wording aligned to AGPL-3.0-only
+- No functional changes to calculations; updates come from F-Droid/GitHub (no in-app updater)

@@ -22,16 +22,16 @@ Accurate daily Panchang, moon phases, and festival data — powered entirely by 
 
 <table>
   <tr>
-    <td align="center"><a href="assets/screenshots/Home_Screen.png"><img src="assets/screenshots/Home_Screen.png" width="170"><br><sub>Home</sub></a></td>
-    <td align="center"><a href="assets/screenshots/Home_Screen_Extend.png"><img src="assets/screenshots/Home_Screen_Extend.png" width="170"><br><sub>Home (Extended)</sub></a></td>
-    <td align="center"><a href="assets/screenshots/Home_Screen_More.png"><img src="assets/screenshots/Home_Screen_More.png" width="170"><br><sub>Home (More)</sub></a></td>
-    <td align="center"><a href="assets/screenshots/Paksha_Details.png"><img src="assets/screenshots/Paksha_Details.png" width="170"><br><sub>Paksha Details</sub></a></td>
+    <td align="center"><a href="assets/screenshots/home_screen.png"><img src="assets/screenshots/home_screen.png" width="170"><br><sub>Home</sub></a></td>
+    <td align="center"><a href="assets/screenshots/home_screen_extend.png"><img src="assets/screenshots/home_screen_extend.png" width="170"><br><sub>Home (Extended)</sub></a></td>
+    <td align="center"><a href="assets/screenshots/tithi_details.png"><img src="assets/screenshots/tithi_details.png" width="170"><br><sub>Tithi Details</sub></a></td>
+    <td align="center"><a href="assets/screenshots/tithi_details_more.png"><img src="assets/screenshots/tithi_details_more.png" width="170"><br><sub>Tithi Details (Extended)</sub></a></td>
   </tr>
   <tr>
-    <td align="center"><a href="assets/screenshots/Paksha_Details-Extend.png"><img src="assets/screenshots/Paksha_Details-Extend.png" width="170"><br><sub>Paksha Details (Extended)</sub></a></td>
-    <td align="center"><a href="assets/screenshots/Festival_Details.png"><img src="assets/screenshots/Festival_Details.png" width="170"><br><sub>Festival Details</sub></a></td>
-    <td align="center"><a href="assets/screenshots/Festival_Details_Extend.png"><img src="assets/screenshots/Festival_Details_Extend.png" width="170"><br><sub>Festival Details (Extended)</sub></a></td>
-    <td align="center"><a href="assets/screenshots/App_Sidebar.png"><img src="assets/screenshots/App_Sidebar.png" width="170"><br><sub>Sidebar</sub></a></td>
+    <td align="center"><a href="assets/screenshots/festival_details.png"><img src="assets/screenshots/festival_details.png" width="170"><br><sub>Festival Details</sub></a></td>
+    <td align="center"><a href="assets/screenshots/all_festivals.png"><img src="assets/screenshots/all_festivals.png" width="170"><br><sub>All Festivals</sub></a></td>
+    <td align="center"><a href="assets/screenshots/festival_filters.png"><img src="assets/screenshots/festival_filters.png" width="170"><br><sub>Festival Filters</sub></a></td>
+    <td align="center"><a href="assets/screenshots/app_sidebar.png"><img src="assets/screenshots/app_sidebar.png" width="170"><br><sub>Sidebar</sub></a></td>
   </tr>
 </table>
 
@@ -41,16 +41,16 @@ Accurate daily Panchang, moon phases, and festival data — powered entirely by 
 
 <table>
   <tr>
-    <td align="center"><a href="assets/screenshots/Settings_Screen.png"><img src="assets/screenshots/Settings_Screen.png" width="170"><br><sub>Settings</sub></a></td>
-    <td align="center"><a href="assets/screenshots/Settings_Screen2.png"><img src="assets/screenshots/Settings_Screen2.png" width="170"><br><sub>Settings (2)</sub></a></td>
-    <td align="center"><a href="assets/screenshots/Settings_Screen3.png"><img src="assets/screenshots/Settings_Screen3.png" width="170"><br><sub>Settings (3)</sub></a></td>
-    <td align="center"><a href="assets/screenshots/Calenders_Selection.png"><img src="assets/screenshots/Calenders_Selection.png" width="170"><br><sub>Calendar Selection</sub></a></td>
+    <td align="center"><a href="assets/screenshots/settings_screen.png"><img src="assets/screenshots/settings_screen.png" width="170"><br><sub>Settings</sub></a></td>
+    <td align="center"><a href="assets/screenshots/settings_screen2.png"><img src="assets/screenshots/settings_screen2.png" width="170"><br><sub>Settings (2)</sub></a></td>
+    <td align="center"><a href="assets/screenshots/settings_screen3.png"><img src="assets/screenshots/settings_screen3.png" width="170"><br><sub>Settings (3)</sub></a></td>
+    <td align="center"><a href="assets/screenshots/calender_selection.png"><img src="assets/screenshots/calender_selection.png" width="170"><br><sub>Calendar Selection</sub></a></td>
   </tr>
   <tr>
-    <td align="center"><a href="assets/screenshots/Festival_Countdowns_Screen.png"><img src="assets/screenshots/Festival_Countdowns_Screen.png" width="170"><br><sub>Festival Countdowns</sub></a></td>
-    <td align="center"><a href="assets/screenshots/Moon_Phases_Screen.png"><img src="assets/screenshots/Moon_Phases_Screen.png" width="170"><br><sub>Moon Phases</sub></a></td>
-    <td align="center"><a href="assets/screenshots/Eclipses_Screen.png"><img src="assets/screenshots/Eclipses_Screen.png" width="170"><br><sub>Eclipses</sub></a></td>
-    <td align="center"><a href="assets/screenshots/About_Screen.png"><img src="assets/screenshots/About_Screen.png" width="170"><br><sub>About</sub></a></td>
+    <td align="center"><a href="assets/screenshots/festival_countdown.png"><img src="assets/screenshots/festival_countdown.png" width="170"><br><sub>Festival Countdowns</sub></a></td>
+    <td align="center"><a href="assets/screenshots/moon_phases.png"><img src="assets/screenshots/moon_phases.png" width="170"><br><sub>Moon Phases</sub></a></td>
+    <td align="center"><a href="assets/screenshots/eclipses.png"><img src="assets/screenshots/eclipses.png" width="170"><br><sub>Eclipses</sub></a></td>
+    <td align="center"><a href="assets/screenshots/about_screen.png"><img src="assets/screenshots/about_screen.png" width="170"><br><sub>About</sub></a></td>
   </tr>
 </table>
 
