@@ -17,9 +17,9 @@ verification fails with a binary diff.
 |---|---|---|
 | Checkout path | GitHub default `/home/runner/work/Tithi-App/Tithi-App` | Recipe moves the clone to the same path |
 | Flutter | `3.50.1` stable (flutter-action) | srclib pinned by extracting `flutter-version:` from `ci.yml`, checked out as local `stable` branch (detached HEAD would be `[user-branch]` = master feature defaults, enabling HCPP), symlinked at `/home/vagrant/build/srclib/flutter` upstream |
-| JDK (build JVM) | Temurin 21 (`setup-java`) | Debian JDK 21 via `update-alternatives` in `prebuild:` |
+| JDK (build JVM) | Temurin 21 (`setup-java`) | Buildserver JDK 21 (the image default; the former `update-alternatives` prebuild selection was removed at maintainer review on fdroiddata !62619) |
 | Android SDK home | Symlinked to `/opt/android-sdk` | Buildserver default `/opt/android-sdk` |
-| NDKs | Flutter's provisioned NDK + jyotish's pinned `28.2.13676358` | Same two versions installed in `prebuild:` |
+| NDKs | Flutter's provisioned NDK + jyotish's pinned `28.2.13676358` | jyotish-pinned NDK preinstalled on the buildserver (static `sdkmanager` installs removed at maintainer review on !62619); Flutter-provisioned NDK installed in `prebuild:` only if missing |
 | Pub cache | `$WORKSPACE/.pub-cache`, `pub get --enforce-lockfile` | Same relative location at the same absolute path |
 | Pub-cache patches | `tool/fdroid/patch_pub_cache_repro.sh` (jni `--build-id=none`) | Same script, run in `prebuild:` |
 | `geolocator_android` | Vendored GMS-free fork at `packages/geolocator_android` via `dependency_overrides` | Same source tree |
