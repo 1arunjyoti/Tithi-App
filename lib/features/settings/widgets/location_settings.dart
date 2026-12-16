@@ -146,3 +146,38 @@ class HomeLocationSetting extends ConsumerWidget {
     );
   }
 }
+
+/// Opt-in for online place services (Nominatim reverse geocode/search and
+/// OSM map tiles). Off by default: with it off, place naming and search
+/// use the bundled offline city index and the app sends nothing anywhere.
+/// The service owns the persisted state (location_settings box); this tile
+/// only renders it and invalidates the provider the picker watches for
+/// its tile layer.
+class OnlinePlaceLookupSetting extends ConsumerWidget {
+  const OnlinePlaceLookupSetting({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final enabledAsync = ref.watch(onlinePlaceLookupEnabledProvider);
+    final enabled = enabledAsync.whenOrNull(data: (val) => val);
+
+    return SettingsSwitchTile(
+      icon: Icons.language_rounded,
+      title: l10n?.onlinePlaceLookup ?? 'Online place lookup',
+      subtitle:
+          l10n?.onlinePlaceLookupSubtitle ??
+          'Off by default. When on, place names, search and map tiles use OpenStreetMap; the bundled offline city index is always tried first.',
+      value: enabled ?? false,
+      isLoading: enabledAsync.isLoading,
+      onChanged: enabled == null
+          ? null
+          : (val) async {
+              await ref
+                  .read(locationServiceProvider)
+                  .setOnlinePlaceLookupEnabled(val);
+              ref.invalidate(onlinePlaceLookupEnabledProvider);
+            },
+    );
+  }
+}

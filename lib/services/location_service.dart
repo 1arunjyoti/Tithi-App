@@ -159,19 +159,31 @@ class _OfflineCity {
   }
 }
 
+/// Online reverse geocode seam: returns a place name for coordinates, or
+/// null. Production uses Nominatim; tests inject a counting fake so no real
+/// network call is needed to prove the offline-first/gating behaviour.
+typedef OnlineReverseGeocoder =
+    Future<String?> Function(double latitude, double longitude);
+
 /// FOSS-compatible location service
 /// Uses native Android LocationManager (not Google Play Services)
-/// Uses OpenStreetMap Nominatim for reverse geocoding
+/// Place naming is offline-first (bundled city index); OpenStreetMap
+/// Nominatim is consulted only on an offline miss and only when the user
+/// has opted in to online place lookup (off by default).
 class LocationService {
   /// [httpClient] is for tests: production callers use the default lazily
   /// created client (see [_httpClient]). An injected client is owned by the
   /// caller and is never closed by [dispose].
-  LocationService({http.Client? httpClient})
+  ///
+  /// [onlineReverseGeocoder] is likewise a test seam for the Nominatim
+  /// reverse-geocode call (see [OnlineReverseGeocoder]).
+  LocationService({http.Client? httpClient, this._onlineReverseGeocoder})
     : _injectedHttpClient = httpClient,
       _ownsHttpClient = httpClient == null;
 
   static const String _keyFirstLaunch = 'first_launch';
   static const String _keyLocationEnabled = 'location_enabled';
+  static const String _keyOnlineLookupEnabled = 'online_place_lookup_enabled';
   static const String _keyCachedCity = 'cached_city';
   static const String _keyCachedLat = 'cached_lat';
   static const String _keyCachedLng = 'cached_lng';
@@ -208,8 +220,19 @@ class LocationService {
   List<_OfflineCity> _offlineCities = [];
 
   final http.Client? _injectedHttpClient;
+  final OnlineReverseGeocoder? _onlineReverseGeocoder;
   final bool _ownsHttpClient;
   http.Client? _ownedHttpClient;
+
+  /// User opt-in for any place-service network use (Nominatim reverse
+  /// geocode/search, OSM tiles are gated at the picker via the provider
+  /// reading this same state). Loaded from the box in [init]; defaults to
+  /// false so a fresh install never touches the network for places.
+  bool _onlineLookupEnabled = false;
+
+  /// Whether [NominatimGeocoding.init] has run for this instance. Deferred
+  /// until the user opts in, so init() with the toggle off stays offline.
+  bool _nominatimInitialized = false;
 
   /// Shared client so repeated searches reuse the keep-alive connection
   /// instead of paying a fresh TLS handshake per keystroke. Recreated after
@@ -242,8 +265,17 @@ class LocationService {
       // Initialize Hive box for settings persistence
       _box = await StorageService().openLocationSettingsBox();
 
-      // Initialize Nominatim geocoding with cache
-      await NominatimGeocoding.init(reqCacheNum: 50);
+      _onlineLookupEnabled =
+          _box?.get(_keyOnlineLookupEnabled, defaultValue: false) == true;
+
+      // Initialize Nominatim geocoding with cache — only when the user has
+      // opted in to online lookup. With the toggle off (the default) the
+      // service stays entirely offline: the bundled index below answers
+      // place naming, and [_ensureNominatimInit] runs lazily if the user
+      // enables the toggle mid-session.
+      if (_onlineLookupEnabled) {
+        await _ensureNominatimInit();
+      }
 
       // Load offline city index (best-effort: offline labels still work
       // even if Nominatim is unreachable).
@@ -323,6 +355,34 @@ class LocationService {
   Future<void> setLocationEnabled(bool enabled) async {
     _ensureInitialized();
     await _box?.put(_keyLocationEnabled, enabled);
+  }
+
+  /// Whether the user opted in to online place lookup (Nominatim reverse
+  /// geocoding and forward search; the picker gates OSM tiles on the same
+  /// choice via `onlinePlaceLookupEnabledProvider`).
+  ///
+  /// Synchronous and safe before [init] (false), which is the privacy-safe
+  /// default: no opt-in, no place-service network calls. [init] loads the
+  /// persisted value; [setOnlinePlaceLookupEnabled] updates it immediately
+  /// and persists when the box is open.
+  bool get onlinePlaceLookupEnabled => _onlineLookupEnabled;
+
+  /// Persists the online-lookup opt-in. Unlike most setters this does not
+  /// require [init] first: settings and tests may set it before the box is
+  /// open, in which case only the in-memory state changes (the next [init]
+  /// would reload the persisted default, so production callers set it
+  /// after init via the settings UI).
+  Future<void> setOnlinePlaceLookupEnabled(bool enabled) async {
+    _onlineLookupEnabled = enabled;
+    await _box?.put(_keyOnlineLookupEnabled, enabled);
+  }
+
+  /// Runs [NominatimGeocoding.init] at most once per instance, lazily, so
+  /// enabling the toggle mid-session works without an app restart.
+  Future<void> _ensureNominatimInit() async {
+    if (_nominatimInitialized) return;
+    await NominatimGeocoding.init(reqCacheNum: 50);
+    _nominatimInitialized = true;
   }
 
   /// Check location permission status
@@ -435,7 +495,8 @@ class LocationService {
       // Android uses LocationManager (FOSS), with a fused fallback.
       position ??= await getCurrentPositionWithFallback();
 
-      // Get city name via reverse geocoding (online-first, offline fallback)
+      // Get city name via reverse geocoding (offline-first; online only
+      // on a miss and only when the user opted in — see getCityName)
       var cityName = await getCityName(position.latitude, position.longitude);
       // Preserve last known label when both lookups fail.
       cityName ??= (await _getCachedLocation())?.cityName;
@@ -567,33 +628,37 @@ class LocationService {
       _ownedHttpClient = null;
     }
     _isInitialized = false;
+    _nominatimInitialized = false;
   }
 
-  /// Reverse geocode coordinates to city name.
-  /// Online-first: tries OpenStreetMap Nominatim, falls back to the bundled
-  /// offline city index when offline or when Nominatim returns nothing.
+  /// Reverse geocode coordinates to a city name.
+  ///
+  /// Offline-first: the bundled city index is tried first and wins whenever
+  /// it has an answer (its nearest entry, at any distance). OpenStreetMap
+  /// Nominatim is consulted only on an offline miss AND only when the user
+  /// has opted in to online place lookup — with the toggle off (default)
+  /// this never touches the network. Callers keep their previous label
+  /// when both return null.
   Future<String?> getCityName(double latitude, double longitude) async {
-    // 1. Online (preferred when available).
+    // 1. Offline bundled index (always available, no network).
     try {
-      final coordinate = Coordinate(latitude: latitude, longitude: longitude);
-
-      final geocoding = await NominatimGeocoding.to
-          .reverseGeoCoding(coordinate)
-          .timeout(const Duration(seconds: 5));
-
-      // Try to get city from the address (use available properties)
-      final address = geocoding.address;
-      String? city;
-      if (address.city.isNotEmpty) {
-        city = address.city;
-      } else if (address.district.isNotEmpty) {
-        city = address.district;
-      } else if (address.suburb.isNotEmpty) {
-        city = address.suburb;
-      } else if (address.state.isNotEmpty) {
-        city = address.state;
+      final offline = findNearestOfflineCity(latitude, longitude);
+      if (offline != null && offline.isNotEmpty) {
+        if (kDebugMode) {
+          print('Offline reverse geocoded: $latitude, $longitude -> $offline');
+        }
+        return offline;
       }
+    } catch (e) {
+      if (kDebugMode) {
+        print('Offline reverse geocoding unavailable: $e');
+      }
+    }
 
+    // 2. Online, only on an offline miss and only when opted in.
+    if (!_onlineLookupEnabled) return null;
+    try {
+      final city = await _onlineReverseGeocode(latitude, longitude);
       if (city != null && city.isNotEmpty) {
         if (kDebugMode) {
           print('Reverse geocoded: $latitude, $longitude -> $city');
@@ -602,29 +667,45 @@ class LocationService {
       }
     } catch (e) {
       if (kDebugMode) {
-        print('Online reverse geocoding unavailable, using offline index: $e');
-      }
-    }
-
-    // 2. Offline fallback (bundled city index, no network).
-    try {
-      final offline = findNearestOfflineCity(latitude, longitude);
-      if (offline != null) {
-        if (kDebugMode) {
-          print('Offline reverse geocoded: $latitude, $longitude -> $offline');
-        }
-        return offline;
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        print('Error in offline reverse geocoding: $e');
+        print('Online reverse geocoding unavailable: $e');
       }
     }
     return null;
   }
 
+  /// The Nominatim reverse-geocode call (or its test seam). Lazily
+  /// initializes the geocoder so mid-session opt-in works.
+  Future<String?> _onlineReverseGeocode(
+    double latitude,
+    double longitude,
+  ) async {
+    final override = _onlineReverseGeocoder;
+    if (override != null) return override(latitude, longitude);
+
+    await _ensureNominatimInit();
+    final geocoding = await NominatimGeocoding.to
+        .reverseGeoCoding(
+          Coordinate(latitude: latitude, longitude: longitude),
+        )
+        .timeout(const Duration(seconds: 5));
+
+    // Prefer the most specific locality the address offers.
+    final address = geocoding.address;
+    for (final value in [
+      address.city,
+      address.district,
+      address.suburb,
+      address.state,
+    ]) {
+      if (value.isNotEmpty) return value;
+    }
+    return null;
+  }
+
   /// Forward geocode free-text [query] into place candidates via the
-  /// OpenStreetMap Nominatim `/search` endpoint.
+  /// OpenStreetMap Nominatim `/search` endpoint — but only when the user
+  /// opted in to online place lookup. With the toggle off (default) the
+  /// bundled city index is searched instead and no request is sent.
   ///
   /// Never throws: transport, status and payload failures come back as a
   /// [PlaceSearchFailure] so the caller can show an honest state (and offer a
@@ -641,6 +722,12 @@ class LocationService {
     final trimmed = query.trim();
     if (trimmed.length < minSearchQueryLength) {
       return const PlaceSearchSuccess([]);
+    }
+
+    // Online lookup is opt-in (off by default): while disabled, search the
+    // bundled city index instead and send nothing anywhere.
+    if (!_onlineLookupEnabled) {
+      return PlaceSearchSuccess(_searchOfflineCities(trimmed, limit));
     }
 
     await _respectNominatimRateLimit();
@@ -709,6 +796,45 @@ class LocationService {
       }
       return const PlaceSearchFailure(PlaceSearchError.unknown);
     }
+  }
+
+  /// Forward search over the bundled city index (the no-network path).
+  ///
+  /// Prefix matches rank above substring matches, then population breaks
+  /// ties — the same larger-city-first preference as
+  /// [findNearestOfflineCity]. Display names mirror Nominatim's
+  /// "City, Admin, India" shape so the picker renders both paths alike.
+  List<PlaceSearchResult> _searchOfflineCities(String query, int limit) {
+    if (_offlineCities.isEmpty || limit <= 0) return const [];
+    final q = query.toLowerCase();
+    final scored = <(int, _OfflineCity)>[];
+    for (final city in _offlineCities) {
+      final name = city.city.toLowerCase();
+      final admin = city.admin.toLowerCase();
+      final rank = name.startsWith(q)
+          ? 0
+          : name.contains(q)
+          ? 1
+          : admin.contains(q)
+          ? 2
+          : -1;
+      if (rank >= 0) scored.add((rank, city));
+    }
+    scored.sort((a, b) {
+      final byRank = a.$1.compareTo(b.$1);
+      if (byRank != 0) return byRank;
+      return b.$2.population.compareTo(a.$2.population);
+    });
+    return [
+      for (final (_, city) in scored.take(limit))
+        PlaceSearchResult(
+          latitude: city.latitude,
+          longitude: city.longitude,
+          displayName: city.admin.isEmpty || city.admin == city.city
+              ? '${city.city}, India'
+              : '${city.city}, ${city.admin}, India',
+        ),
+    ];
   }
 
   /// Waits out the remainder of Nominatim's 1-request-per-second window.

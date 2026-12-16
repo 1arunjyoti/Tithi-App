@@ -15,11 +15,13 @@
 #     also forces AutoUpdateMode: None — bump these blocks by hand each
 #     release (versionName, final codes, commit SHA, literal binary URLs).
 #
-# AntiFeatures: the app is online-first for Nominatim reverse geocoding and
-# place search and loads public OSM tiles in the location picker, so
-# coordinates/queries and approximate map viewports may be shared with
-# OpenStreetMap services. The in-app GitHub updater was removed at source
-# level (no REQUEST_INSTALL_PACKAGES) in this release.
+# AntiFeatures: online place lookup (Nominatim reverse geocoding/search,
+# OSM picker tiles) is opt-in and OFF by default from the next release
+# (offline city index first, online only on a miss when enabled), so that
+# release's recipe bump drops `Tracking` below. Until then this pin
+# (0.9.29) still ships online-first lookup and keeps the label. The
+# in-app GitHub updater was removed at source level (no
+# REQUEST_INSTALL_PACKAGES) in 0.9.27.
 
 Categories:
   - Calendar & Agenda

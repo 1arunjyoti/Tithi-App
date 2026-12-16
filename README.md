@@ -132,7 +132,7 @@ Accurate daily Panchang, moon phases, and festival data — powered entirely by 
 | State Management | [Riverpod](https://riverpod.dev/) (`flutter_riverpod`)                                                                                                                                    |
 | Local Storage    | [Hive](https://pub.dev/packages/hive) + `hive_flutter` (codegen via `build_runner`)                                                                                                       |
 | Astronomy Engine | [Swiss Ephemeris](https://www.astro.com/swisseph/) via the `jyotish` package (`packages/jyotish`, Dart FFI + native Android bindings) |
-| Calendars / UI   | `table_calendar`, `flutter_map` (OpenStreetMap) + tile caching, `lottie`, `google_fonts`                                                                                                  |
+| Calendars / UI   | `table_calendar`, `flutter_map` (OpenStreetMap) + tile caching, `lottie`                                                                                                  |
 | Geolocation      | [geolocator](https://pub.dev/packages/geolocator) (device GPS) + [nominatim_geocoding](https://pub.dev/packages/nominatim_geocoding) (reverse geocoding)                                  |
 | Notifications    | [flutter_local_notifications](https://pub.dev/packages/flutter_local_notifications) + `workmanager` (background reminders)                                                                |
 | Sharing / Export | [share_plus](https://pub.dev/packages/share_plus), `screenshot`, `file_picker`                                                                                                            |

@@ -66,6 +66,8 @@ class SettingsScreen extends ConsumerWidget {
                   AppDivider(),
                   LocationSettingsSection(),
                   AppDivider(),
+                  OnlinePlaceLookupSetting(),
+                  AppDivider(),
                   HomeLocationSetting(),
                   AppDivider(),
                   LanguageSetting(),

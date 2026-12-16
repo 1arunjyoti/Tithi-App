@@ -49,6 +49,8 @@ void main() {
       }
       // Core-offline is the honest, scoped claim.
       expect(joined, contains('core Panchang'));
+      // Online lookup is opt-in: the texts must say it defaults off.
+      expect(joined, contains('off by default'));
       expect(en['lastUpdated'], contains('December 2026'));
     });
 

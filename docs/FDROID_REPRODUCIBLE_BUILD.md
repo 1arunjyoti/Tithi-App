@@ -133,20 +133,26 @@ Decisions taken for inclusion:
   permission); updates now come from the distribution channel. The pinned
   v0.9.29 recipe builds `36a0cf0…`, which contains that removal; the
   published v0.9.29 APKs were checked to carry no install permission.
-- Online-first Nominatim reverse geocoding, place search, and OSM tiles stay
-  unchanged and are disclosed with `AntiFeatures: Tracking` in the recipe.
-  Coordinates/queries can be shared with OpenStreetMap services.
+- Online place lookup became opt-in and off by default for the next
+  release: reverse geocoding is offline-first (bundled city index wins;
+  Nominatim only on a miss), and Nominatim search plus OSM picker tiles
+  sit behind the `Online place lookup` settings toggle
+  (`online_place_lookup_enabled` in the location_settings box, guarded by
+  `test/online_place_lookup_test.dart`). The v0.9.29 pin still ships the
+  old online-first behaviour with `AntiFeatures: Tracking`; the next
+  release's recipe bump drops the label. When enabled, coordinates/
+  queries/viewports can still be shared with OpenStreetMap services.
 - Store listing metadata now lives in-repo at
   `fastlane/metadata/android/en-US/` (title, short/full descriptions
-  disclosing the Tracking behaviour, 512x512 icon, phone screenshots,
+  disclosing the opt-in online place lookup, 512x512 icon, phone screenshots,
   changelogs for the published codes), and every bundled asset's licence
   is audited in `docs/ASSET_LICENSES.md` (AGPL app/project art, OFL fonts,
   AGPLv3 Swiss Ephemeris + `.se1`, LGD-derived geojson, shloka/city
   data). Keep both updated per release; `test/fastlane_metadata_test.dart`
   pins the listing contract.
 
-Reproducible verification passes with the `Tracking` behaviour present —
-it is an inclusion-policy disclosure, not a build-identity issue. The
+Reproducible verification passes regardless of the `Tracking` disclosure
+— it is an inclusion-policy matter, not a build-identity issue. The
 updater removal changed APK bytes, so it shipped in the v0.9.27 release +
 recipe bump above; the Play Core exclusion likewise changed APK bytes and
 shipped in v0.9.28, and disabling the dependency metadata block shipped in

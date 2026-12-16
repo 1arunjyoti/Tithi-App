@@ -17,6 +17,16 @@ Format:
 - <key behaviour or constraint>
 - <where it lives: files / services / providers>
 ```
+## 2026-12-16 - 0.9.30+59
+
+### Online place lookup is opt-in and offline-first
+
+- New Settings toggle `Online place lookup`, off by default: with it off the app makes no place-service network calls — GPS place naming uses the bundled city index only, picker search searches that index, and the picker shows no map tiles (boundary overlay + pin only, with a hint to enable the toggle). Existing installs upgrading also default off (key absent = false), so city labels may become the nearest index city until the user opts in.
+- With the toggle on, reverse geocoding is still offline-first: the bundled index wins whenever it answers and Nominatim fires only on a miss (lazy `NominatimGeocoding.init` keeps mid-session opt-in working without a restart). Forward search keeps its Nominatim path when enabled.
+- Privacy texts (in-app, all locales) and the store listing now describe the default-off behaviour; the F-Droid recipe drops `AntiFeatures: Tracking` at this release's bump (the 0.9.29 pin keeps it).
+- Paths: `lib/services/location_service.dart` (`online_place_lookup_enabled` in the location_settings box, `_searchOfflineCities`, `OnlineReverseGeocoder` test seam), `lib/providers/location_provider.dart` (`onlinePlaceLookupEnabledProvider`), `lib/features/settings/widgets/location_settings.dart`, `lib/screens/location_picker_screen.dart`, `lib/l10n/app_*.arb`.
+- Regression: `test/online_place_lookup_test.dart` (offline-first win, miss-only online call, disabled = zero HTTP + offline search, persisted default-off) plus updated `test/location_fallback_test.dart` search tests opt in explicitly.
+
 ## 2026-12-16 - 0.9.29+58
 
 ### Disable AGP dependency metadata signing block

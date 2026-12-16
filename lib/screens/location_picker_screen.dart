@@ -472,6 +472,12 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // Map tiles are a network service: they load only when the user opted
+    // in to online place lookup (off by default). Without them the picker
+    // still works on the bundled boundary overlay, the pin and offline
+    // city-index search.
+    final onlineLookup =
+        ref.watch(onlinePlaceLookupEnabledProvider).valueOrNull ?? false;
     return PageScaffold(
       // The bar floats transparent over light map tiles, so the title
       // carries its own scrim pill (explicit onSurface ink — the theme
@@ -518,13 +524,14 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
               },
             ),
             children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                // Real application ID (flutter_map falls back to it only
-                // when the provider defines no User-Agent of its own).
-                userAgentPackageName: 'app.tithi.pro',
-                tileProvider: _tileProvider,
-              ),
+              if (onlineLookup)
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  // Real application ID (flutter_map falls back to it only
+                  // when the provider defines no User-Agent of its own).
+                  userAgentPackageName: 'app.tithi.pro',
+                  tileProvider: _tileProvider,
+                ),
               // Boundary decode + geometry build run in a background isolate
               // so this screen's push stays smooth (see boundary_overlay.dart).
               const IndiaBoundaryLayer(),
@@ -620,6 +627,17 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
                       color: context.colors.onSurface,
                     ),
                   ),
+                  if (!onlineLookup) ...[
+                    const SizedBox(height: AppSpacing.s8),
+                    Text(
+                      l10n?.mapTilesOfflineHint ??
+                          'Map tiles are off — enable Online place lookup in Settings to see streets.',
+                      textAlign: TextAlign.center,
+                      style: context.textTheme.bodySmall?.copyWith(
+                        color: context.colors.onSurface.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.s16),
                   SizedBox(
                     width: double.infinity,
