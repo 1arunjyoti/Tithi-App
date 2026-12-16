@@ -4,32 +4,29 @@
 # fdroiddata CI pipelines build it before requesting review.
 # Full procedure: docs/FDROID_REPRODUCIBLE_BUILD.md
 #
-# Filled for the published v0.9.29+58 release (CI run 49706728416 from
-# commit 36a0cf009008cc7aafa6e2f0bf785208c340dcfc = tag v0.9.29+58--release):
+# Filled for the published v0.9.30+59 release (CI run 49749376480 from
+# commit ebef204280474844498f8a609fd0ddded1dd58b4 = tag v0.9.30+59--release):
 # author, commit SHAs, AllowedAPKSigningKeys fingerprint (from the published
-# APKs via apksigner), version codes 2058/4058 verified against the APKs.
+# APKs via apksigner), version codes 2059/4059 verified against the APKs.
 #
 # Still TODO before submitting to fdroiddata:
 #   - binary: URLs are literal because %c expands to the FINAL split-ABI
-#     versionCode (2058/4058), while GitHub release tags end in +58. That
+#     versionCode (2059/4059), while GitHub release tags end in +59. That
 #     also forces AutoUpdateMode: None — bump these blocks by hand each
 #     release (versionName, final codes, commit SHA, literal binary URLs).
 #
-# AntiFeatures: online place lookup (Nominatim reverse geocoding/search,
-# OSM picker tiles) is opt-in and OFF by default from the next release
-# (offline city index first, online only on a miss when enabled), so that
-# release's recipe bump drops `Tracking` below. Until then this pin
-# (0.9.29) still ships online-first lookup and keeps the label. The
-# in-app GitHub updater was removed at source level (no
-# REQUEST_INSTALL_PACKAGES) in 0.9.27.
+# Anti-Features: none. Online place lookup (Nominatim reverse
+# geocoding/search, OSM picker tiles) is opt-in and OFF by default in
+# this release (offline city index first, online only on a miss when
+# enabled), so no tracking disclosure is needed. The in-app GitHub
+# updater was removed at source level (no REQUEST_INSTALL_PACKAGES)
+# in 0.9.27.
 
 Categories:
   - Calendar & Agenda
 License: AGPL-3.0-only
-AntiFeatures:
-  - Tracking
 AuthorName: Arun
-AuthorEmail: arjdevnet@gmail.com
+AuthorEmail: ardprojectmail@gmail.com
 AuthorWebSite: https://github.com/1arunjyoti
 WebSite: https://tithiapp.netlify.app
 SourceCode: https://github.com/1arunjyoti/Tithi-App
@@ -42,9 +39,9 @@ RepoType: git
 Repo: https://github.com/1arunjyoti/Tithi-App.git
 
 Builds:
-  - versionName: '0.9.29'
-    versionCode: 2058
-    commit: 36a0cf009008cc7aafa6e2f0bf785208c340dcfc
+  - versionName: '0.9.30'
+    versionCode: 2059
+    commit: ebef204280474844498f8a609fd0ddded1dd58b4
     sudo:
       - mkdir -p /home/runner/work/Tithi-App
       - chown -R vagrant /home/runner
@@ -57,7 +54,7 @@ Builds:
       - windows
       - packages/jyotish/jyotish-js
     output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.29+58/tithi-arm64-v8a-release.apk
+    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.30+59/tithi-arm64-v8a-release.apk
     prebuild:
       # JDK 21, matching the Temurin 21 build JVM used on GitHub Actions.
       # JDK 21 via update-alternatives, sudo only when present: the GitLab CI
@@ -103,9 +100,9 @@ Builds:
       - popd
       - mv $repo app.tithi.pro
 
-  - versionName: '0.9.29'
-    versionCode: 4058
-    commit: 36a0cf009008cc7aafa6e2f0bf785208c340dcfc
+  - versionName: '0.9.30'
+    versionCode: 4059
+    commit: ebef204280474844498f8a609fd0ddded1dd58b4
     sudo:
       - mkdir -p /home/runner/work/Tithi-App
       - chown -R vagrant /home/runner
@@ -118,7 +115,7 @@ Builds:
       - windows
       - packages/jyotish/jyotish-js
     output: build/app/outputs/flutter-apk/app-x86_64-release.apk
-    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.29+58/tithi-x86_64-release.apk
+    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.30+59/tithi-x86_64-release.apk
     prebuild:
       # JDK 21 via update-alternatives, sudo only when present: the GitLab CI
       # container runs as root without a sudo binary, the buildserver as vagrant.
@@ -159,12 +156,12 @@ AllowedAPKSigningKeys: ed9bbe89c927cfe735f02a4cb1eba34d38cb43b63740629c8ae78d5d6
 AutoUpdateMode: None
 UpdateCheckMode: Tags
 # Flutter's native split-ABI scheme: abiDigit * 1000 + base (arm64=2, x86_64=4;
-# verified against the published APKs: 2058 and 4058 for base +58).
+# verified against the published APKs: 2059 and 4059 for base +59).
 # Do not switch Gradle to a *10+digit scheme — already-installed builds carry
 # codes like 2055 and a *10 scheme would be a downgrade Android rejects.
 VercodeOperation:
   - '2000 + %c'
   - '4000 + %c'
 UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
-CurrentVersion: '0.9.29'
-CurrentVersionCode: 4058
+CurrentVersion: '0.9.30'
+CurrentVersionCode: 4059

@@ -46,8 +46,8 @@ Hard rules that follow from this:
 
 ## Metadata quirks specific to Tithi
 
-- `binary:` URLs are **literal** (`.../download/v0.9.29+58/tithi-arm64-v8a-release.apk`).
-  `%c` expands to the final split-ABI code (`2058`/`4058`), not the `+58` in the
+- `binary:` URLs are **literal** (`.../download/v0.9.30+59/tithi-arm64-v8a-release.apk`).
+  `%c` expands to the final split-ABI code (`2059`/`4059`), not the `+59` in the
   GitHub tag, so templating cannot express our tag scheme.
 - For the same reason `AutoUpdateMode: None`: every release needs a manual
   fdroiddata metadata bump (two new build blocks, `CurrentVersion*`).
@@ -71,8 +71,8 @@ Hard rules that follow from this:
   must point to the `--release` tag commit that built them (the v0.9.26+55
   assets were rebuilt from `b3f7eda…`), and the clean `vX.Y.Z+N` tag should
   be moved to that same commit. Normal releases need no such move: the
-  publish job creates the clean tag on the built commit (v0.9.29+58 pins
-  `36a0cf0…` on both tags).
+  publish job creates the clean tag on the built commit (v0.9.30+59 pins
+  `ebef204…` on both tags).
 
 ## One-time setup
 
@@ -89,9 +89,9 @@ Hard rules that follow from this:
    reproducible builds, losing this key means F-Droid users cannot update
    in place ever again.
 2. Fill the `TODO`s in `docs/fdroid/app.tithi.pro.yml` (author, commit
-   SHAs, fingerprint). Done for v0.9.29+58: commit `36a0cf0…`, certificate
+   SHAs, fingerprint). Done for v0.9.30+59: commit `ebef204…`, certificate
    `ed9bbe89c927cfe735f02a4cb1eba34d38cb43b63740629c8ae78d5d6a916080`,
-   codes 2058/4058 verified against the published APKs' badging.
+   codes 2059/4059 verified against the published APKs' badging.
 3. Copy it to `metadata/app.tithi.pro.yml` in a fork of
    `gitlab.com/fdroid/fdroiddata`; run `fdroid lint` and
    `fdroid rewritemeta`; push and let the fdroiddata CI pipelines build it.
@@ -122,8 +122,8 @@ Hard rules that follow from this:
 Verification passing does **not** make the app includable. Resolved in source:
 `geolocator_android` is now a vendored GMS-free fork at
 `packages/geolocator_android` (wired via `dependency_overrides`), so release
-and F-Droid APKs no longer link `play-services-location`. The v0.9.29 recipe
-pins commit `36a0cf0…`, which contains the vendored fork; no inline
+and F-Droid APKs no longer link `play-services-location`. The v0.9.30 recipe
+pins commit `ebef204…`, which contains the vendored fork; no inline
 geolocator patch exists.
 
 Decisions taken for inclusion:
@@ -131,17 +131,17 @@ Decisions taken for inclusion:
 - The GitHub in-app updater and `REQUEST_INSTALL_PACKAGES` were removed at
   source level (no update service/UI, install channel, FileProvider, or
   permission); updates now come from the distribution channel. The pinned
-  v0.9.29 recipe builds `36a0cf0…`, which contains that removal; the
-  published v0.9.29 APKs were checked to carry no install permission.
-- Online place lookup became opt-in and off by default for the next
-  release: reverse geocoding is offline-first (bundled city index wins;
-  Nominatim only on a miss), and Nominatim search plus OSM picker tiles
-  sit behind the `Online place lookup` settings toggle
-  (`online_place_lookup_enabled` in the location_settings box, guarded by
-  `test/online_place_lookup_test.dart`). The v0.9.29 pin still ships the
-  old online-first behaviour with `AntiFeatures: Tracking`; the next
-  release's recipe bump drops the label. When enabled, coordinates/
-  queries/viewports can still be shared with OpenStreetMap services.
+  v0.9.30 recipe builds `ebef204…`, which contains that removal; the
+  published v0.9.30 APKs were checked to carry no install permission.
+- Online place lookup is opt-in and off by default since 0.9.30: reverse
+  geocoding is offline-first (bundled city index wins; Nominatim only on
+  a miss), and Nominatim search plus OSM picker tiles sit behind the
+  `Online place lookup` settings toggle (`online_place_lookup_enabled`
+  in the location_settings box, guarded by
+  `test/online_place_lookup_test.dart`). The 0.9.30 recipe therefore
+  drops the `Tracking` anti-feature the 0.9.29 pin still carried. When
+  enabled, coordinates/queries/viewports can still be shared with
+  OpenStreetMap services.
 - Store listing metadata now lives in-repo at
   `fastlane/metadata/android/en-US/` (title, short/full descriptions
   disclosing the opt-in online place lookup, 512x512 icon, phone screenshots,
@@ -156,5 +156,6 @@ Reproducible verification passes regardless of the `Tracking` disclosure
 updater removal changed APK bytes, so it shipped in the v0.9.27 release +
 recipe bump above; the Play Core exclusion likewise changed APK bytes and
 shipped in v0.9.28, and disabling the dependency metadata block shipped in
-v0.9.29. Re-run the two-ABI `fdroid build` after every recipe
+v0.9.29, and the opt-in/off-by-default online lookup shipped in v0.9.30
+(dropping the `Tracking` label). Re-run the two-ABI `fdroid build` after every recipe
 pin change, and the APK scanner after every dependency/ProGuard change.

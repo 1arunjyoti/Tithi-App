@@ -45,11 +45,15 @@ void main() {
       expect(_read('lib/screens/about_screen.dart'), isNot(contains('AppUpdateCard')));
     });
 
-    test('F-Droid recipe discloses Tracking for online place services', () {
+    test('F-Droid recipe needs no Tracking label (lookup is opt-in)', () {
       final recipe = _read('docs/fdroid/app.tithi.pro.yml');
 
-      expect(recipe, contains('AntiFeatures:'));
-      expect(recipe, contains('- Tracking'));
+      // Online place lookup has been opt-in and off by default since
+      // 0.9.30 (offline-first, settings-gated), so the recipe carries no
+      // anti-features at all. If online lookup ever becomes default-on
+      // again, restore the Tracking disclosure here and in the recipe.
+      expect(recipe, isNot(contains('AntiFeatures:')));
+      expect(recipe, isNot(contains('- Tracking')));
     });
   });
 }
