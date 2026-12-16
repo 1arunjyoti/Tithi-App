@@ -1,0 +1,1 @@
+0.9.29: Disables AGP's Google-encrypted Dependency metadata signing block flagged by F-Droid's APK scanner. No functional changes.

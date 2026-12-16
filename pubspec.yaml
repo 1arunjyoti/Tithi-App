@@ -1,7 +1,7 @@
 name: tithi
 description: "A new Flutter project."
 publish_to: "none"
-version: 0.9.28+57
+version: 0.9.29+58
 environment:
   # Pinned to the Flutter version used locally, in CI, and by the F-Droid
   # reproducible-build recipe (see .fvmrc). SDK-pinned packages (e.g.

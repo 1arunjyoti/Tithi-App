@@ -62,8 +62,8 @@ void main() {
 
     test('changelog exists for each published split-ABI versionCode', () {
       // Published split-ABI codes: 0.9.26 = 2055/4055, 0.9.27 = 2056/4056,
-      // 0.9.28 = 2057/4057.
-      for (final code in ['2055', '4055', '2056', '4056', '2057', '4057']) {
+      // 0.9.28 = 2057/4057, 0.9.29 = 2058/4058.
+      for (final code in ['2055', '4055', '2056', '4056', '2057', '4057', '2058', '4058']) {
         final file = File('$_base/changelogs/$code.txt');
         expect(file.existsSync(), isTrue, reason: code);
         final body = file.readAsStringSync().trim();
