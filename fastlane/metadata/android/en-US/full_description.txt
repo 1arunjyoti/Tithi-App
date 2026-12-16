@@ -3,12 +3,12 @@ Tithi is a free, offline-first Hindu Panchang (Vedic calendar) app. Accurate dai
 Features:
 • Daily Panchang with tithi transition timings, sunrise/sunset checkpoints, for your location
 • Hindu lunisolar calendar: Amanta and Purnimant month systems, Shaka and Vikram eras, adhika (leap) months, plus the Bengali calendar
-• 108 festivals with countdowns, search and detail sheets showing exact tithi spans
+• 128 festivals with countdowns, search and detail sheets showing exact tithi spans
 • Moon phases, solar-system (Graha Gochar) view and upcoming eclipses
 • Sankalpa intentions with local reminders, daily wisdom verses, and a temple finder
 • Home-screen widgets for today's panchang and festival countdowns
 • English, Hindi, Bengali and Sanskrit; light and dark themes
-• Works fully offline, including notifications and widgets
+• Core Panchang works fully offline, including notifications and widgets
 
 Privacy notes: core calculations never leave your device. When online, place-name lookup and place search use the OpenStreetMap Nominatim service, and the location picker loads OpenStreetMap tiles — coordinates, search text and approximate map viewports may be shared with OpenStreetMap, which is why this listing carries F-Droid's Tracking label. Location uses Android's built-in LocationManager (no Google Play Services), with a bundled offline city index as fallback. There is no in-app updater: F-Droid delivers updates.
 

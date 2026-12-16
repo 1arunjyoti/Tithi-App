@@ -1,5 +1,5 @@
 name: tithi
-description: "A new Flutter project."
+description: "Hindu Panchang with tithi timings, festivals, moon phases and eclipses."
 publish_to: "none"
 version: 0.9.29+58
 environment:

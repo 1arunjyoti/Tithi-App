@@ -945,7 +945,7 @@ abstract class AppLocalizations {
   /// Privacy policy - data stays local explanation
   ///
   /// In en, this message translates to:
-  /// **'Tithi is designed with a privacy-first, offline-first architecture. All astronomical calculations, calendar generation, event processing happen directly on your device and the app keeps working without a network. We do not collect, store, or transmit your personal data to any external servers.'**
+  /// **'Tithi is privacy-first: all astronomical calculations, calendar generation and event processing happen on your device, and the app contains no account system, analytics or advertising trackers. The exception is place lookup, described in the next card: when you are online, Tithi shares your coordinates, typed place names and approximate map viewports with OpenStreetMap (Nominatim and its tile servers) to name and find places. Nothing else leaves your device.'**
   String get privacyYourDataDesc;
 
   /// Privacy policy section title
@@ -957,7 +957,7 @@ abstract class AppLocalizations {
   /// Privacy policy - location usage explanation
   ///
   /// In en, this message translates to:
-  /// **'We request access to your location solely to calculate accurate Tithi, Nakshatra, and sunrise/sunset timings, which depend on your specific geographic coordinates. Your location data is processed locally by the app and is never shared with third parties or stored on our servers.'**
+  /// **'We request location access to calculate accurate Tithi, Nakshatra and sunrise/sunset timings for your coordinates, which are stored only on this device (in a private on-device database). When online, a GPS fix is sent to OpenStreetMap\'s Nominatim service to turn it into a place name; if Nominatim cannot be reached, a bundled offline city index is used instead. The location picker also loads OpenStreetMap tiles for the area you view, and tapping Temples opens your maps app with a search near your current place. OpenStreetMap receives your IP address with these requests and can observe which places you look up and view. We run no servers of our own and receive none of this data.'**
   String get privacyLocationDesc;
 
   /// Privacy policy section title
@@ -969,7 +969,7 @@ abstract class AppLocalizations {
   /// Privacy policy - offline functionality explanation
   ///
   /// In en, this message translates to:
-  /// **'The app works completely offline. It contains the Swiss Ephemeris data required for high-precision planetary calculations embedded within the app itself.'**
+  /// **'The core Panchang — all calculations, the calendar, festivals, notifications and home-screen widgets — works completely offline, with the Swiss Ephemeris data embedded in the app. Only the optional online place services above (place-name lookup, place search and map tiles) need a network connection.'**
   String get privacyOfflineDesc;
 
   /// Privacy policy section title
@@ -987,7 +987,7 @@ abstract class AppLocalizations {
   /// Privacy policy last updated date
   ///
   /// In en, this message translates to:
-  /// **'Last Updated: October 2026'**
+  /// **'Last Updated: December 2026'**
   String get lastUpdated;
 
   /// Legal text shown in about dialog
