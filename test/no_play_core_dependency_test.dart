@@ -29,6 +29,17 @@ void main() {
       expect(gradle, contains('includeInBundle = false'));
     });
 
+    test('ABI split version codes follow the *10 + digit scheme', () {
+      final gradle = _read('android/app/build.gradle.kts');
+      // Maintainer-requested scheme (fdroiddata !62619): final code =
+      // base * 10 + abiDigit (arm64-v8a=2, x86_64=3), matching the
+      // recipe's VercodeOperation. Flutter's native *1000 codes are
+      // overridden in the variant API, after Flutter's own callback.
+      expect(gradle, contains('"arm64-v8a" to 2'));
+      expect(gradle, contains('"x86_64" to 3'));
+      expect(gradle, contains('* 10 +'));
+    });
+
     test('ProGuard does not blanket-keep Flutter embedding classes', () {
       final proguard = _read('android/app/proguard-rules.pro');
       expect(proguard, isNot(contains('-keep class io.flutter.**')));

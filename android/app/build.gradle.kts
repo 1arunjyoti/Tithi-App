@@ -14,6 +14,13 @@ plugins {
 // so they install side by side instead of replacing a release install.
 val baseApplicationId = "app.tithi.pro"
 
+// ABI split digits for the *10 version-code scheme (fdroiddata !62619):
+// final code = base * 10 + digit. x86_64 is 3 here (not Flutter's native
+// 4) — the fdroiddata recipe's VercodeOperation must match these. The
+// armeabi-v7a entry is kept for scheme completeness; no such build
+// block is shipped (32-bit-only devices unsupported, as in GitHub).
+val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3)
+
 // F-Droid reproducible builds compile this module unsigned; F-Droid copies
 // the signature from the published GitHub APK only after its rebuild is
 // byte-identical (see docs/FDROID_REPRODUCIBLE_BUILD.md). The fdroiddata
@@ -150,6 +157,22 @@ androidComponents {
         }
 
         variant.outputs.forEach { output ->
+            // ABI split scheme: override Flutter's *1000 split codes with
+            // base * 10 + abiDigit. This callback is registered after the
+            // Flutter plugin's (plugins block above), so it runs last and
+            // output.versionCode already holds Flutter's encoded value
+            // (flutterDigit * 1000 + base) — strip back to the base.
+            // AGP 9's variant API has no FilterType enum or
+            // ApplicationVariant.versionCode, hence the identifier match
+            // against abiCodes and the division above.
+            val abi =
+                output.filters.firstOrNull { abiCodes.containsKey(it.identifier) }
+                    ?.identifier
+            val abiCode = abiCodes[abi]
+            if (abiCode != null) {
+                output.versionCode.set(output.versionCode.get() % 1000 * 10 + abiCode)
+            }
+
             if (output.outputType == VariantOutputConfiguration.OutputType.SINGLE) {
                 val outputName =
                     "tithi-${output.versionName.get()}+${output.versionCode.get()}-${variant.name}.apk"
