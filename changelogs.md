@@ -17,6 +17,14 @@ Format:
 - <key behaviour or constraint>
 - <where it lives: files / services / providers>
 ```
+## 2026-12-16 - 0.9.31+60
+
+### Standard *10 ABI-split version codes
+
+- Version codes switched from Flutter's native `abiDigit*1000 + base` (2059/4059) to `base*10 + abiDigit` (arm64 602, x86_64 603) at maintainer request on fdroiddata !62619, implemented via the AGP 9 variant API in `android/app/build.gradle.kts` (the legacy `applicationVariants` snippet no longer exists in AGP 9.3). Pre-0.9.31 GitHub installs (205x/405x) cannot upgrade in place — Android treats this as a downgrade — accepted before the F-Droid merge so F-Droid starts on the standard scheme.
+- Paths: `android/app/build.gradle.kts` (`abiCodes` map + `onVariants` override); recipe `VercodeOperation: '%c * 10 + 2' / '%c * 10 + 3'` in the 0.9.31 recipe bump.
+- Regression: `test/no_play_core_dependency_test.dart` pins the digit map and *10 encoding; locally built APKs verified 592/593 at base +59.
+
 ## 2026-12-16 - 0.9.30+59
 
 ### Online place lookup is opt-in and offline-first

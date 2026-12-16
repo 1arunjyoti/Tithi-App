@@ -1,6 +1,4 @@
-# Tithi 0.9.30+59
+# Tithi 0.9.31+60
 
-- Online place lookup is now opt-in and off by default (Settings): reverse geocoding is offline-first (bundled city index first, OpenStreetMap Nominatim only on a miss when enabled), picker search uses the bundled index while off, and map tiles load only when enabled — fresh installs make no place-service network calls
-- Privacy policy (in-app and website) corrected to disclose the online lookup behaviour accurately; core Panchang stays fully on-device/offline
-- Store listing fixes: festival count corrected to 128, licence wording aligned to AGPL-3.0-only
-- No functional changes to calculations; updates come from F-Droid/GitHub (no in-app updater)
+- ABI-split version codes switched to the standard *10+digit scheme (arm64 602 / x86_64 603) at F-Droid review request. Note: installs from 0.9.30 or earlier (codes 205x/405x) cannot upgrade in place and need a reinstall
+- Includes 0.9.30: online place lookup opt-in and off by default (offline-first), corrected privacy policy, refreshed screenshots
