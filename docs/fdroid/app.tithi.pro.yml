@@ -65,12 +65,6 @@ Builds:
       - '[[ $flutterVersion ]]'
       - git -C $$flutter$$ checkout -f -B stable $flutterVersion
       - rm -f $$flutter$$/bin/cache/flutter.version.json
-      # Flutter's provisioned NDK, installed only if the image lacks it
-      # (the jyotish-pinned NDK and android-36 platform are preinstalled
-      # on the buildserver — static sdkmanager installs removed at
-      # maintainer review on fdroiddata !62619).
-      - flutterNdk=$(sed -n 's/.*val ndkVersion.*"\([0-9.]*\)".*/\1/p' $$flutter$$/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt | head -1)
-      - if [ -n "$flutterNdk" ] && [ ! -d "/opt/android-sdk/ndk/$flutterNdk" ]; then sdkmanager "ndk;$flutterNdk"; fi
       # Build at the same absolute path upstream uses on GitHub Actions.
       - export repo=/home/runner/work/Tithi-App/Tithi-App
       - cd ..
@@ -115,8 +109,6 @@ Builds:
       - '[[ $flutterVersion ]]'
       - git -C $$flutter$$ checkout -f -B stable $flutterVersion
       - rm -f $$flutter$$/bin/cache/flutter.version.json
-      - flutterNdk=$(sed -n 's/.*val ndkVersion.*"\([0-9.]*\)".*/\1/p' $$flutter$$/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt | head -1)
-      - if [ -n "$flutterNdk" ] && [ ! -d "/opt/android-sdk/ndk/$flutterNdk" ]; then sdkmanager "ndk;$flutterNdk"; fi
       - export repo=/home/runner/work/Tithi-App/Tithi-App
       - cd ..
       - mv app.tithi.pro $repo
