@@ -17,6 +17,13 @@ Format:
 - <key behaviour or constraint>
 - <where it lives: files / services / providers>
 ```
+## 2026-12-16 - 0.9.29+58
+
+### Disable AGP dependency metadata signing block
+
+- AGP writes a Google-encrypted `Dependency metadata` block (`0x504B4453`, the dependency tree for Play) into signed APKs; nobody but Google can read it and fdroid's scanner counts it as an extra-signing-block problem, failing fdroiddata's `check apk` even with zero code findings. Disable it with `dependenciesInfo { includeInApk = false; includeInBundle = false }` in `android/app/build.gradle.kts`. Constraint: never re-enable — Play-only metadata must not ship in F-Droid/GitHub APKs.
+- Regression: `test/no_play_core_dependency_test.dart` pins both flags; locally signed release APK scans clean (no Problem lines).
+
 ## 2026-12-16 - 0.9.28+57
 
 ### Remove Google Play Core classes from the APK

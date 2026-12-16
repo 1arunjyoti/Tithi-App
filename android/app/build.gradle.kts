@@ -95,6 +95,16 @@ android {
         }
     }
 
+    // F-Droid: AGP otherwise writes a Google-encrypted "Dependency metadata"
+    // block (0x504B4453) into the APK/AAB signing block for Play. Nobody but
+    // Google can read it, and fdroid's scanner counts it as an extra
+    // signing-block problem, failing fdroiddata's check-apk job. Keep it
+    // out of both. Guarded by test/no_play_core_dependency_test.dart.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     buildTypes {
         create("staging") {
             initWith(getByName("debug"))

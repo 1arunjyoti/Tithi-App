@@ -58,6 +58,11 @@ Hard rules that follow from this:
   `proguard-rules.pro` (no blanket `io.flutter.**`); the app uses plain
   `android.app.Application` and no deferred components. Guarded by
   `test/no_play_core_dependency_test.dart`.
+- AGP also writes a Google-encrypted `Dependency metadata` signing block
+  (`0x504B4453`) into signed APKs for Play; fdroid's scanner counts it as
+  an extra-signing-block problem and `check apk` exits non-zero even with
+  zero code findings. Keep `dependenciesInfo { includeInApk = false;
+  includeInBundle = false }` in `build.gradle.kts` (same guard test).
 - `commit:` must be the full SHA of the clean `vX.Y.Z+N` tag
   (`git rev-list -n 1 vX.Y.Z+N`). The publish job creates that tag on the
   same commit the `--release` workflow built, so `%ct` — and therefore
