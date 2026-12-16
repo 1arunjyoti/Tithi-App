@@ -4,14 +4,14 @@
 # fdroiddata CI pipelines build it before requesting review.
 # Full procedure: docs/FDROID_REPRODUCIBLE_BUILD.md
 #
-# Filled for the published v0.9.30+59 release (CI run 49749376480 from
-# commit ebef204280474844498f8a609fd0ddded1dd58b4 = tag v0.9.30+59--release):
+# Filled for the published v0.9.31+60 release (CI run 49790082166 from
+# commit 1519e5f1b8721a01ac1fb88da11ef948a2bb13d5 = tag v0.9.31+60--release):
 # author, commit SHAs, AllowedAPKSigningKeys fingerprint (from the published
-# APKs via apksigner), version codes 2059/4059 verified against the APKs.
+# APKs via apksigner), version codes 602/603 verified against the APKs.
 #
 # Still TODO before submitting to fdroiddata:
 #   - binary: URLs are literal because %c expands to the FINAL split-ABI
-#     versionCode (2059/4059), while GitHub release tags end in +59. That
+#     versionCode (602/603), while GitHub release tags end in +60. That
 #     also forces AutoUpdateMode: None — bump these blocks by hand each
 #     release (versionName, final codes, commit SHA, literal binary URLs).
 #
@@ -39,9 +39,9 @@ RepoType: git
 Repo: https://github.com/1arunjyoti/Tithi-App.git
 
 Builds:
-  - versionName: '0.9.30'
-    versionCode: 2059
-    commit: ebef204280474844498f8a609fd0ddded1dd58b4
+  - versionName: '0.9.31'
+    versionCode: 602
+    commit: 1519e5f1b8721a01ac1fb88da11ef948a2bb13d5
     sudo:
       - mkdir -p /home/runner/work/Tithi-App
       - chown -R vagrant /home/runner
@@ -54,7 +54,7 @@ Builds:
       - windows
       - packages/jyotish/jyotish-js
     output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.30+59/tithi-arm64-v8a-release.apk
+    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.31+60/tithi-arm64-v8a-release.apk
     prebuild:
       # Pin Flutter exactly as .github/workflows/ci.yml does, as a local
       # `stable` branch. A detached HEAD reports channel `[user-branch]`,
@@ -88,9 +88,9 @@ Builds:
       - popd
       - mv $repo app.tithi.pro
 
-  - versionName: '0.9.30'
-    versionCode: 4059
-    commit: ebef204280474844498f8a609fd0ddded1dd58b4
+  - versionName: '0.9.31'
+    versionCode: 603
+    commit: 1519e5f1b8721a01ac1fb88da11ef948a2bb13d5
     sudo:
       - mkdir -p /home/runner/work/Tithi-App
       - chown -R vagrant /home/runner
@@ -103,7 +103,7 @@ Builds:
       - windows
       - packages/jyotish/jyotish-js
     output: build/app/outputs/flutter-apk/app-x86_64-release.apk
-    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.30+59/tithi-x86_64-release.apk
+    binary: https://github.com/1arunjyoti/Tithi-App/releases/download/v0.9.31+60/tithi-x86_64-release.apk
     prebuild:
       - flutterVersion=$(sed -n -E "s/.*flutter-version:[[:space:]]*'?([0-9.]+)'?.*/\1/p" .github/workflows/ci.yml | head -1)
       - '[[ $flutterVersion ]]'
@@ -135,13 +135,13 @@ AllowedAPKSigningKeys: ed9bbe89c927cfe735f02a4cb1eba34d38cb43b63740629c8ae78d5d6
 
 AutoUpdateMode: None
 UpdateCheckMode: Tags
-# Flutter's native split-ABI scheme: abiDigit * 1000 + base (arm64=2, x86_64=4;
-# verified against the published APKs: 2059 and 4059 for base +59).
-# Do not switch Gradle to a *10+digit scheme — already-installed builds carry
-# codes like 2055 and a *10 scheme would be a downgrade Android rejects.
+# Standard *10+digit ABI-split scheme (fdroiddata !62619): final code =
+# base * 10 + abiDigit (arm64-v8a=2, x86_64=3; verified against the
+# published APKs: 602 and 603 for base +60). Pre-0.9.31 GitHub builds
+# carry 205x/405x codes and cannot upgrade in place.
 VercodeOperation:
-  - '2000 + %c'
-  - '4000 + %c'
+  - '%c * 10 + 2'
+  - '%c * 10 + 3'
 UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
-CurrentVersion: '0.9.30'
-CurrentVersionCode: 4059
+CurrentVersion: '0.9.31'
+CurrentVersionCode: 603

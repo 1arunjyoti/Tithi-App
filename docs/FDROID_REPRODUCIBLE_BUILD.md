@@ -28,17 +28,17 @@ verification fails with a binary diff.
 | Native swisseph | `--build-id=none`, `-ffile-prefix-map` (in `packages/jyotish/.../CMakeLists.txt`) | Same sources |
 | Build shape | One `--split-per-abi --target-platform` invocation per ABI from a clean `build/` | One build block per ABI |
 | Signing | Real release keystore from secrets | Unsigned (`FDROID_BUILD=true`); signature copied from the published APK after verification |
-| Version codes | Flutter native scheme `abiDigit*1000 + base` (arm64 = `2000+N`, x86_64 = `4000+N`; verified in published APK badging) | `VercodeOperation: 2000 + %c / 4000 + %c`, blocks carry the final codes |
+| Version codes | Standard `base*10 + abiDigit` (arm64-v8a = `N*10+2`, x86_64 = `N*10+3`; verified in published APK badging) | `VercodeOperation: '%c * 10 + 2' / '%c * 10 + 3'`, blocks carry the final codes |
 
 Hard rules that follow from this:
 
 - **Only the Linux CI release job may produce reference binaries.** Local
   Windows builds (`scripts/build_release.ps1`) can never match; never point
   `binary:` at a locally built APK.
-- **Never switch the version-code scheme** to the `*10 + digit` pattern
-  fdroiddata reviewers often suggest for other Flutter apps. Installed
-  builds already carry codes like `2055`; `558` would be a downgrade
-  Android refuses.
+- **Version-code scheme is `base*10 + abiDigit`** (switched at maintainer
+  request on fdroiddata !62619, before the F-Droid merge). Pre-0.9.31
+  GitHub builds carry `205x`/`405x` codes and cannot upgrade in place;
+  do not switch schemes again — any future change strands installed users.
 - Changing the Flutter pin means changing **both** `flutter-version:`
   occurrences in `ci.yml` (the recipe extracts the first one).
 - The fdroiddata recipe and `ci.yml` must be updated together. A green
@@ -46,8 +46,8 @@ Hard rules that follow from this:
 
 ## Metadata quirks specific to Tithi
 
-- `binary:` URLs are **literal** (`.../download/v0.9.30+59/tithi-arm64-v8a-release.apk`).
-  `%c` expands to the final split-ABI code (`2059`/`4059`), not the `+59` in the
+- `binary:` URLs are **literal** (`.../download/v0.9.31+60/tithi-arm64-v8a-release.apk`).
+  `%c` expands to the final split-ABI code (`602`/`603`), not the `+60` in the
   GitHub tag, so templating cannot express our tag scheme.
 - For the same reason `AutoUpdateMode: None`: every release needs a manual
   fdroiddata metadata bump (two new build blocks, `CurrentVersion*`).
@@ -71,8 +71,8 @@ Hard rules that follow from this:
   must point to the `--release` tag commit that built them (the v0.9.26+55
   assets were rebuilt from `b3f7eda…`), and the clean `vX.Y.Z+N` tag should
   be moved to that same commit. Normal releases need no such move: the
-  publish job creates the clean tag on the built commit (v0.9.30+59 pins
-  `ebef204…` on both tags).
+  publish job creates the clean tag on the built commit (v0.9.31+60 pins
+  `1519e5f…` on both tags).
 
 ## One-time setup
 
@@ -89,9 +89,9 @@ Hard rules that follow from this:
    reproducible builds, losing this key means F-Droid users cannot update
    in place ever again.
 2. Fill the `TODO`s in `docs/fdroid/app.tithi.pro.yml` (author, commit
-   SHAs, fingerprint). Done for v0.9.30+59: commit `ebef204…`, certificate
+   SHAs, fingerprint). Done for v0.9.31+60: commit `1519e5f…`, certificate
    `ed9bbe89c927cfe735f02a4cb1eba34d38cb43b63740629c8ae78d5d6a916080`,
-   codes 2059/4059 verified against the published APKs' badging.
+   codes 602/603 verified against the published APKs' badging.
 3. Copy it to `metadata/app.tithi.pro.yml` in a fork of
    `gitlab.com/fdroid/fdroiddata`; run `fdroid lint` and
    `fdroid rewritemeta`; push and let the fdroiddata CI pipelines build it.
@@ -108,7 +108,7 @@ Hard rules that follow from this:
 1. Tag/publish as usual (`vX.Y.Z+N--release`); confirm the release job
    logged the aligned toolchain and the SHA-256 sums in the job summary.
 2. In the fdroiddata recipe: add one build block per ABI with the new
-   `versionName`, final versionCodes (`2000+N`, `4000+N`), the clean tag's
+   `versionName`, final versionCodes (`N*10+2`, `N*10+3`), the clean tag's
    full SHA, and literal `binary:` URLs; bump `CurrentVersion` /
    `CurrentVersionCode` (the x86_64 code).
 3. Confirm the assets are still named `tithi-arm64-v8a-release.apk` and
@@ -122,8 +122,8 @@ Hard rules that follow from this:
 Verification passing does **not** make the app includable. Resolved in source:
 `geolocator_android` is now a vendored GMS-free fork at
 `packages/geolocator_android` (wired via `dependency_overrides`), so release
-and F-Droid APKs no longer link `play-services-location`. The v0.9.30 recipe
-pins commit `ebef204…`, which contains the vendored fork; no inline
+and F-Droid APKs no longer link `play-services-location`. The v0.9.31 recipe
+pins commit `1519e5f…`, which contains the vendored fork; no inline
 geolocator patch exists.
 
 Decisions taken for inclusion:
@@ -131,8 +131,8 @@ Decisions taken for inclusion:
 - The GitHub in-app updater and `REQUEST_INSTALL_PACKAGES` were removed at
   source level (no update service/UI, install channel, FileProvider, or
   permission); updates now come from the distribution channel. The pinned
-  v0.9.30 recipe builds `ebef204…`, which contains that removal; the
-  published v0.9.30 APKs were checked to carry no install permission.
+  v0.9.31 recipe builds `1519e5f…`, which contains that removal; the
+  published v0.9.31 APKs were checked to carry no install permission.
 - Online place lookup is opt-in and off by default since 0.9.30: reverse
   geocoding is offline-first (bundled city index wins; Nominatim only on
   a miss), and Nominatim search plus OSM picker tiles sit behind the
@@ -157,5 +157,6 @@ updater removal changed APK bytes, so it shipped in the v0.9.27 release +
 recipe bump above; the Play Core exclusion likewise changed APK bytes and
 shipped in v0.9.28, and disabling the dependency metadata block shipped in
 v0.9.29, and the opt-in/off-by-default online lookup shipped in v0.9.30
-(dropping the `Tracking` label). Re-run the two-ABI `fdroid build` after every recipe
+(dropping the `Tracking` label), and the `*10` ABI-split scheme shipped
+in v0.9.31. Re-run the two-ABI `fdroid build` after every recipe
 pin change, and the APK scanner after every dependency/ProGuard change.
