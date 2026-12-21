@@ -14,6 +14,11 @@ import app.tithi.pro.R
  * widget is too small, so cards are never hidden and no blank gap appears —
  * leftover space belongs to the list itself.
  *
+ * The row mirrors the in-app `FestivalCountdownTile`: name + primary-calendar
+ * date line on the left, a compact accent day-count pill on the right. The
+ * pill text is recomputed from the ISO date so a midnight rollover keeps the
+ * app's day count without the app running.
+ *
  * Memory: the factory caches at most [WidgetCountdownData.MAX_ITEMS] small
  * data objects, re-parsed only in [onCreate]/[onDataSetChanged] (i.e. on
  * notifyAppWidgetViewDataChanged). [onDestroy] drops the reference.
@@ -29,6 +34,7 @@ class FestivalCountdownWidgetService : RemoteViewsService() {
     ) : RemoteViewsFactory {
 
         private var items: List<WidgetCountdownData.WidgetItem> = emptyList()
+        private var lang: String = "en"
         private var forceDark: Boolean? = null // null = system (night resources)
 
         override fun onCreate() = load()
@@ -44,16 +50,18 @@ class FestivalCountdownWidgetService : RemoteViewsService() {
                     WidgetCountdownData.PREFS_NAME,
                     Context.MODE_PRIVATE,
                 )
-                items = WidgetCountdownData.parseItems(
+                val payload = WidgetCountdownData.parsePayload(
                     prefs.getString(WidgetCountdownData.KEY_DATA, null),
                 )
+                items = payload.items
+                lang = payload.lang
                 forceDark = when (prefs.getString(WidgetCountdownData.KEY_THEME, "system")) {
                     "dark" -> true
                     "light" -> false
                     else -> null
                 }
             } catch (_: Exception) {
-                // Keep previous items/forceDark.
+                // Keep previous items/lang/forceDark.
             }
         }
 
@@ -68,18 +76,18 @@ class FestivalCountdownWidgetService : RemoteViewsService() {
             val views = RemoteViews(context.packageName, R.layout.widget_festival_item)
             if (item != null) {
                 views.setTextViewText(
-                    R.id.widget_days,
-                    item.daysRemaining.coerceAtLeast(0).toString(),
-                )
-                views.setTextViewText(
-                    R.id.widget_days_label,
-                    WidgetCountdownData.dayUnitLabel(item.daysRemaining.coerceAtLeast(0)),
-                )
-                views.setTextViewText(
                     R.id.widget_name,
                     if (item.name.isNotBlank()) item.name else item.title,
                 )
-                views.setTextViewText(R.id.widget_date, WidgetCountdownData.dateText(item))
+                views.setTextViewText(R.id.widget_date, item.dateLabel)
+                views.setTextViewText(
+                    R.id.widget_days_pill,
+                    "${WidgetCountdownData.formatNumber(item.daysRemaining, lang)} " +
+                        WidgetCountdownData.dayUnitLabel(item.daysRemaining, lang),
+                )
+                // Screen readers hear the full "N days to go" wording, like
+                // the in-app pill's semantics label.
+                views.setContentDescription(R.id.widget_days_pill, item.statusLabel)
 
                 // Tap a row opens the app via the template PendingIntent (launcher-
                 // style, reuses the existing task). The fill-in carries no
@@ -106,33 +114,25 @@ class FestivalCountdownWidgetService : RemoteViewsService() {
             fun c(light: Int, dark: Int): Int =
                 ContextCompat.getColor(context, if (isDark) dark else light)
             views.setInt(
-                R.id.widget_row,
+                R.id.widget_days_pill,
                 "setBackgroundResource",
-                if (isDark) R.drawable.widget_item_background_dark
-                else R.drawable.widget_item_background_light,
-            )
-            views.setInt(
-                R.id.widget_badge,
-                "setBackgroundResource",
-                if (isDark) R.drawable.widget_badge_background_dark
-                else R.drawable.widget_badge_background_light,
-            )
-            val primary = c(
-                R.color.widget_primary_text_light,
-                R.color.widget_primary_text_dark,
+                if (isDark) R.drawable.widget_pill_background_dark
+                else R.drawable.widget_pill_background_light,
             )
             val title = c(
                 R.color.widget_title_text_light,
                 R.color.widget_title_text_dark,
             )
-            val secondary = c(
-                R.color.widget_secondary_text_light,
-                R.color.widget_secondary_text_dark,
+            val accent = c(
+                R.color.widget_accent_text_light,
+                R.color.widget_accent_text_dark,
             )
-            views.setTextColor(R.id.widget_days, primary)
-            views.setTextColor(R.id.widget_days_label, primary)
             views.setTextColor(R.id.widget_name, title)
-            views.setTextColor(R.id.widget_date, secondary)
+            views.setTextColor(R.id.widget_date, accent)
+            views.setTextColor(R.id.widget_days_pill, accent)
+            // The calendar glyph follows the accent in forced themes; system
+            // mode keeps the night-aware `android:tint` from the layout.
+            views.setInt(R.id.widget_date_icon, "setColorFilter", accent)
         }
 
         override fun getLoadingView(): RemoteViews? = null

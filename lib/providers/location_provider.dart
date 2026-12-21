@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../services/location_service.dart';
 import '../services/notification_service.dart';
 import '../services/solar_events_service.dart';
@@ -25,16 +26,32 @@ final locationServiceProvider = Provider<LocationService>((ref) {
 /// the snapshot never triggers Hive, path_provider or the geocoder.
 final locationSnapshotRevisionProvider = StateProvider<int>((ref) => 0);
 
-/// Provider that tracks if location service is initialized
-final locationInitProvider = FutureProvider<void>((ref) async {
+/// Fast location bootstrap: Hive, settings and the saved place.
+///
+/// This is the only location work the splash waits for. The bundled city
+/// index is decoded later by [locationInitProvider] / the first place lookup,
+/// so a repeat launch can paint the home screen from the saved place without
+/// paying for a 226k-entry decode.
+final locationBootstrapProvider = FutureProvider<void>((ref) async {
   final service = ref.read(locationServiceProvider);
-  await service.init();
-  StartupTimeline.mark('location-init');
+  await service.initFast();
+  StartupTimeline.mark('location-bootstrap');
   // The clock reads the service synchronously (see [placeClockProvider]); it
   // reports the device clock until the box is open, so refresh it now.
   ref.invalidate(placeClockProvider);
   // Publish the seeded place snapshot (see [persistedLocationProvider]).
   ref.read(locationSnapshotRevisionProvider.notifier).state++;
+});
+
+/// Provider that tracks if the location service and offline index are ready.
+///
+/// Consumers that need offline place naming await this. The UI startup path
+/// only waits for [locationBootstrapProvider].
+final locationInitProvider = FutureProvider<void>((ref) async {
+  await ref.watch(locationBootstrapProvider.future);
+  final service = ref.read(locationServiceProvider);
+  await service.loadOfflineCities();
+  StartupTimeline.mark('location-init');
 });
 
 /// Clock driving "today" and reminder wall times (see [PlaceClock]).
@@ -55,6 +72,9 @@ void refreshPlaceContext(WidgetRef ref) {
   ref.invalidate(currentLocationProvider);
   ref.invalidate(homeLocationProvider);
   ref.invalidate(placeClockProvider);
+  // The synchronous snapshot feeds cold-start consumers; republish it after a
+  // toggle so a stale label cannot survive in `persistedLocationProvider`.
+  ref.read(locationSnapshotRevisionProvider.notifier).state++;
   // Reminders are wall times on the same clock, so a place change has to
   // re-schedule them too; `init` returns early once initialized.
   unawaited(NotificationService().rescheduleAfterPlaceChange());
@@ -108,15 +128,39 @@ final currentLocationProvider = FutureProvider<LocationData?>((ref) async {
 
   final service = ref.read(locationServiceProvider);
   final isEnabled = await service.isLocationEnabled();
+  final previous = service.lastKnownLocation;
 
   final LocationData location;
   if (!isEnabled) {
-    // Home Location when set, otherwise the app's default place.
-    location = service.getHomeLocation() ?? LocationData.defaultLocation;
+    // Home Location when set, otherwise the app's default place. Re-resolve
+    // the saved label under the current lookup rules so toggling online
+    // lookup (or upgrading the bundled index) does not leave an old offline
+    // city name on screen.
+    final home = service.getHomeLocation();
+    if (home == null) {
+      location = LocationData.defaultLocation;
+    } else {
+      final resolved = await service.getResolvedHomeLocation() ?? home;
+      location = resolved;
+      // The settings row watches `homeLocationProvider`, which reads the box
+      // synchronously; refresh it once the re-resolved label is persisted.
+      if (resolved.cityName != home.cityName) {
+        ref.invalidate(homeLocationProvider);
+      }
+    }
   } else {
     // GPS fix when available, otherwise the app's default place.
     location =
         await service.getCurrentLocation() ?? LocationData.defaultLocation;
+  }
+
+  // Republish the synchronous snapshot when the resolved place or label
+  // changed, so consumers that cannot await see the same city name.
+  if (previous == null ||
+      previous.latitude != location.latitude ||
+      previous.longitude != location.longitude ||
+      previous.cityName != location.cityName) {
+    ref.read(locationSnapshotRevisionProvider.notifier).state++;
   }
 
   // Publish the clock's zone so call sites that only know latitude/longitude
@@ -209,12 +253,50 @@ final coordinatesProvider =
           );
     });
 
-/// Action provider to refresh location
-final refreshLocationProvider = FutureProvider.autoDispose
-    .family<LocationData?, void>((ref, _) async {
+/// Outcome of a manual pull-to-refresh on the home screen.
+enum LocationRefreshOutcome {
+  /// A fresh device fix was obtained and published to the panchang pipeline.
+  refreshed,
+
+  /// Auto Location is off; the manual home place stays (no GPS was used).
+  autoLocationOff,
+
+  /// No fresh fix could be obtained; the previous place stays on screen.
+  unavailable,
+}
+
+/// Pull-to-refresh: asks for a fresh device fix, bypassing the warm/memory
+/// caches, then republishes the place so panchang recomputes when it moved to
+/// a new [placeGridKey] cell (~1.1 km).
+///
+/// Never throws: an unavailable fix returns [LocationRefreshOutcome.unavailable]
+/// so the caller can report it and keep the place already shown.
+Future<LocationRefreshOutcome> refreshLocationFromDevice(WidgetRef ref) async {
+  final service = ref.read(locationServiceProvider);
+  await ref.read(locationBootstrapProvider.future);
+
+  try {
+    if (!await service.isLocationEnabled()) {
+      // Manual home place: no device fix to ask for. Re-resolve the manual
+      // place anyway so the gesture leaves the context fresh.
       ref.invalidate(currentLocationProvider);
-      return ref.read(currentLocationProvider.future);
-    });
+      await ref.read(currentLocationProvider.future);
+      return LocationRefreshOutcome.autoLocationOff;
+    }
+
+    final fresh = await service.refreshCurrentLocation();
+    if (fresh == null) return LocationRefreshOutcome.unavailable;
+
+    // Invalidate the place consumers so the clock, notifications and the
+    // panchang pipeline publish the new coordinates. The forced fetch left a
+    // fresh memory cache, so the recompute is immediate.
+    refreshPlaceContext(ref);
+    await ref.read(currentLocationProvider.future);
+    return LocationRefreshOutcome.refreshed;
+  } catch (_) {
+    return LocationRefreshOutcome.unavailable;
+  }
+}
 
 /// Provider for Home Location
 final homeLocationProvider = Provider<LocationData?>((ref) {

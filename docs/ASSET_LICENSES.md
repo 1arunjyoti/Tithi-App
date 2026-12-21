@@ -18,11 +18,6 @@ an oversight.
 - Project-authored data compiled or curated for the app, distributed
   under the same AGPL-3.0-only terms:
   - `assets/festivals.json` — festival calendar rules (project-authored).
-  - `assets/data/in_city.json` — 354-entry Indian city seed list
-    (city, admin, lat/lng, population) used only as the offline
-    reverse-geocoding fallback. Factual reference values compiled for
-    the project; no external dataset attribution exists in-repo, so add
-    one here if the list is ever regenerated from a named source.
   - `assets/data/shlokas.json` — 397 daily-wisdom entries. The verses are
     from classical Sanskrit texts (public-domain source texts, credited
     per entry in the `source` field); transliterations and the
@@ -30,6 +25,16 @@ an oversight.
     project-contributed data under AGPL-3.0-only. Do not copy
     translations from a copyrighted edition without recording permission
     here.
+
+## GeoNames city index — CC-BY-4.0
+
+- `assets/data/cities.json.gz` — global city index
+  (city, admin/state, country, lat/lng, and a compact importance `rank`)
+  used as the offline reverse-geocoding and place-search index. Generated
+  by `scripts/build_cities_index.mjs` from the GeoNames dump
+  (`cities500.txt` + `admin1CodesASCII.txt`, CC-BY-4.0; licence text in
+  `assets/licenses/CC-BY-4.0.txt`), with current official Indian city
+  names applied. No population values are shipped.
 
 ## Swiss Ephemeris — AGPLv3 (Astrodienst AG, dual-licensed)
 

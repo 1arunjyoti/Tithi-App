@@ -496,7 +496,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get onlinePlaceLookupSubtitle =>
-      'डिफ़ॉल्ट रूप से बंद। चालू होने पर, स्थानों के नाम, खोज और मानचित्र टाइल OpenStreetMap का उपयोग करते हैं; अंतर्निहित ऑफ़लाइन शहर सूची हमेशा पहले आज़माई जाती है।';
+      'डिफ़ॉल्ट रूप से बंद। चालू होने पर, स्थानों के नाम, खोज और मानचित्र टाइल OpenStreetMap का उपयोग करते हैं, और ऑफ़लाइन शहर सूची बैकअप के रूप में रहती है।';
 
   @override
   String get mapTilesOfflineHint =>

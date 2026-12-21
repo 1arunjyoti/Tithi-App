@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
+import '../../../core/gestures/refresh_pull_physics.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/calendar_provider.dart' as cp;
 import '../../../theme/app_metrics.dart';
@@ -198,6 +199,7 @@ class _ScheduleViewWidgetState extends ConsumerState<ScheduleViewWidget> {
         CustomScrollView(
           controller: _scrollController,
           center: _centerKey,
+          physics: const RefreshPullScrollPhysics(),
           slivers: [
             // Past dates (builds upward/reverse from today)
             SliverList(

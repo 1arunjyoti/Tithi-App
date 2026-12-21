@@ -2,8 +2,9 @@
 <!-- Festival countdown widget. The header is fixed; the ListView takes all
      remaining space (height=0dp, weight=1) so resizing never leaves a blank gap
      and never hides cards — the list scrolls internally when small and expands
-     when large. Colors resolve via values / values-night so Auto theme follows
-     the device; forced app themes are applied in code. -->
+     when large. Rows are flush with a hairline divider, matching the in-app
+     countdown card. Colors resolve via values / values-night so Auto theme
+     follows the device; forced app themes are applied in code. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_container"
@@ -14,31 +15,15 @@
     android:padding="12dp">
 
     <!-- Header -->
-    <LinearLayout
+    <TextView
+        android:id="@+id/widget_brand"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
-
-        <TextView
-            android:id="@+id/widget_brand"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="Tithi"
-            android:textColor="@color/widget_primary_text"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.08" />
-
-        <TextView
-            android:id="@+id/widget_header_count"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textSize="10sp"
-            android:textColor="@color/widget_secondary_text"
-            tools:text="4 countdowns" />
-    </LinearLayout>
+        android:text="Tithi"
+        android:textColor="@color/widget_primary_text"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        android:letterSpacing="0.08" />
 
     <TextView
         android:id="@+id/widget_title"
@@ -49,7 +34,7 @@
         android:textSize="14sp"
         android:textStyle="bold"
         android:layout_marginTop="2dp"
-        android:layout_marginBottom="8dp" />
+        android:layout_marginBottom="4dp" />
 
     <!-- Scrollable countdown list: fills leftover space, scrolls when small -->
     <ListView
@@ -57,8 +42,8 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:divider="@null"
-        android:dividerHeight="6dp"
+        android:divider="@color/widget_divider"
+        android:dividerHeight="1dp"
         android:scrollbars="vertical"
         android:clipToPadding="false" />
 
@@ -67,7 +52,7 @@
         android:id="@+id/widget_empty"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="No countdowns pinned.\nOpen app to add festivals."
+        android:text="No countdowns yet"
         android:textColor="@color/widget_secondary_text"
         android:textSize="12sp"
         android:gravity="center"

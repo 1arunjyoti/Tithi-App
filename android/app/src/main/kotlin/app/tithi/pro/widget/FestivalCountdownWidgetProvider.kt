@@ -277,20 +277,20 @@ class FestivalCountdownWidgetProvider : HomeWidgetProvider() {
             val launchIntent = buildLauncherPendingIntent(context)
             setOnClickPendingIntent(R.id.widget_container, launchIntent)
 
-            // Header count reflects the active (not yet passed) list so it
-            // matches the filtered rows after a midnight refresh without
-            // the app running. Bounded parse (<=20 small objects).
-            val total = WidgetCountdownData.activeCount(
+            // Title and empty copy are localized by the app at sync time, so
+            // the widget never falls back to English on a Hindi/Bengali/
+            // Sanskrit device. Bounded parse (<=20 small objects).
+            val payload = WidgetCountdownData.parsePayload(
                 widgetData.getString(WidgetCountdownData.KEY_DATA, null),
             )
-            if (total == 0) {
-                setTextViewText(R.id.widget_header_count, "")
-            } else {
-                setTextViewText(
-                    R.id.widget_header_count,
-                    "$total countdown${if (total == 1) "" else "s"}",
-                )
-            }
+            setTextViewText(
+                R.id.widget_title,
+                payload.title.ifBlank { "Festival Countdowns" },
+            )
+            setTextViewText(
+                R.id.widget_empty,
+                payload.emptyLabel.ifBlank { "No countdowns yet" },
+            )
 
             val theme = widgetData.getString(WidgetCountdownData.KEY_THEME, "system")
 
@@ -386,7 +386,6 @@ class FestivalCountdownWidgetProvider : HomeWidgetProvider() {
         )
 
         views.setTextColor(R.id.widget_brand, primary)
-        views.setTextColor(R.id.widget_header_count, secondary)
         views.setTextColor(R.id.widget_title, title)
         views.setTextColor(R.id.widget_empty, secondary)
     }

@@ -638,7 +638,7 @@
     "description": "Privacy policy - open source explanation"
   },
   "onlinePlaceLookup": "Online place lookup",
-  "onlinePlaceLookupSubtitle": "Off by default. When on, place names, search and map tiles use OpenStreetMap; the bundled offline city index is always tried first.",
+  "onlinePlaceLookupSubtitle": "Off by default. When on, place names, search and map tiles use OpenStreetMap, with the offline city index as fallback.",
   "mapTilesOfflineHint": "Map tiles are off — enable Online place lookup in Settings to see streets.",
   "lastUpdated": "Last Updated: December 2026",
   "@lastUpdated": {

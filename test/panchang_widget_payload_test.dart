@@ -56,10 +56,12 @@ void main() {
         formatTime: (time) =>
             '${time.hour}:${time.minute.toString().padLeft(2, '0')}',
         location: 'Kolkata',
+        timeZoneId: 'Asia/Kolkata',
       );
 
       // Assert
       expect(payload['date'], equals('2026-10-03'));
+      expect(payload['timeZone'], equals('Asia/Kolkata'));
       expect(payload['tag'], equals('TODAY · 3 OCTOBER 2026'));
       expect(payload['weekday'], equals('Saturday'));
       expect(payload['secondaryKind'], equals('gregorian'));
@@ -133,9 +135,11 @@ void main() {
         l10n: l10n,
         lang: 'en',
         refreshLabel: 'Open Tithi to refresh',
+        timeZoneId: 'Asia/Kolkata',
       );
 
       // Assert: 6 auspicious + 3 inauspicious, ordered like the sheet.
+      expect(payload['timeZone'], equals('Asia/Kolkata'));
       final days = payload['days'] as List<dynamic>;
       expect(days, hasLength(1));
       final firstDay = days.first as Map<String, dynamic>;

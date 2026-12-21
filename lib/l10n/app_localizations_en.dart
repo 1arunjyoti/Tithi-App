@@ -495,7 +495,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlinePlaceLookupSubtitle =>
-      'Off by default. When on, place names, search and map tiles use OpenStreetMap; the bundled offline city index is always tried first.';
+      'Off by default. When on, place names, search and map tiles use OpenStreetMap, with the offline city index as fallback.';
 
   @override
   String get mapTilesOfflineHint =>

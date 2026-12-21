@@ -8,6 +8,8 @@ import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 import app.tithi.pro.MainActivity
 import app.tithi.pro.R
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * Cross-widget plumbing shared by the hero and timing widgets: the launcher
@@ -38,6 +40,23 @@ object WidgetSupport {
         "dark" -> true
         "light" -> false
         else -> null
+    }
+
+    /**
+     * "Today" in the place clock's zone (empty/null = device zone).
+     *
+     * The app's day is the place clock's date: a manually picked place can be
+     * in another zone, so a widget that compared against the device date would
+     * show yesterday's panchang as stale (or today's as missing) for part of
+     * the day.
+     */
+    fun todayInZone(timeZoneId: String?): LocalDate {
+        if (timeZoneId.isNullOrBlank()) return LocalDate.now()
+        return try {
+            LocalDate.now(ZoneId.of(timeZoneId))
+        } catch (_: Exception) {
+            LocalDate.now()
+        }
     }
 
     /** Launcher-style intent: tapping a widget reuses the running app task. */

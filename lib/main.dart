@@ -346,8 +346,10 @@ class _LocationPermissionWrapperState
     // what `lastKnownLocation` answers.
     LocationData? savedPlace;
     try {
-      // Wait for location service to initialize
-      await ref.read(locationInitProvider.future);
+      // Wait for the fast location bootstrap (Hive + saved place), not the
+      // offline city-index decode: the home screen can paint from the saved
+      // place while the index loads in the background.
+      await ref.read(locationBootstrapProvider.future);
 
       if (mounted && !_showHomeScreen) {
         setState(() {

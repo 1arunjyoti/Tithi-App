@@ -22,25 +22,50 @@ class ResponsiveLayout extends StatelessWidget {
   static const double tabletBreakpoint = 900;
   static const double desktopBreakpoint = 1200;
 
-  /// Get the current screen type based on width
-  static ScreenType getScreenType(BuildContext context) {
-    final width = MediaQuery.of(context).size.width;
-    if (width >= desktopBreakpoint) return ScreenType.desktop;
-    if (width >= tabletBreakpoint) return ScreenType.tablet;
+  /// Shortest side a window needs before the tablet/desktop layouts apply,
+  /// on top of its width. Width alone misclassifies a rotated phone
+  /// (915x412dp) as a tablet, squeezing the permanent 280dp sidebar into a
+  /// ~400dp-tall viewport; a real tablet's shortest side is >= 600dp in
+  /// either orientation.
+  static const double tabletMinShortestSide = 600;
+
+  /// Reading width cap for a landscape phone's compact column, matching the
+  /// tablet column ([ScreenBody] uses the same 800 app-wide).
+  static const double landscapePhoneMaxWidth = 800;
+
+  /// Get the current screen type for a window [size].
+  static ScreenType screenTypeForSize(Size size) {
+    if (size.shortestSide < tabletMinShortestSide) return ScreenType.mobile;
+    if (size.width >= desktopBreakpoint) return ScreenType.desktop;
+    if (size.width >= tabletBreakpoint) return ScreenType.tablet;
     return ScreenType.mobile;
   }
 
+  /// Get the current screen type based on width and shortest side
+  static ScreenType getScreenType(BuildContext context) =>
+      screenTypeForSize(MediaQuery.sizeOf(context));
+
   /// Check if current screen is mobile
   static bool isMobile(BuildContext context) =>
-      MediaQuery.of(context).size.width < mobileBreakpoint;
+      getScreenType(context) == ScreenType.mobile;
 
   /// Check if current screen is tablet or larger
   static bool isTabletOrLarger(BuildContext context) =>
-      MediaQuery.of(context).size.width >= tabletBreakpoint;
+      getScreenType(context) != ScreenType.mobile;
 
   /// Check if current screen is desktop or larger
   static bool isDesktopOrLarger(BuildContext context) =>
-      MediaQuery.of(context).size.width >= desktopBreakpoint;
+      getScreenType(context) == ScreenType.desktop;
+
+  /// Whether a window [size] is a phone held sideways: wider than tall, but
+  /// with a phone-sized shortest side (a tablet held sideways is not this).
+  static bool isLandscapePhoneSize(Size size) =>
+      size.width > size.height && size.shortestSide < tabletMinShortestSide;
+
+  /// Check if the current window is a landscape phone (see
+  /// [isLandscapePhoneSize]).
+  static bool isLandscapePhone(BuildContext context) =>
+      isLandscapePhoneSize(MediaQuery.sizeOf(context));
 
   /// Get responsive value based on screen type
   static T value<T>(
@@ -60,16 +85,19 @@ class ResponsiveLayout extends StatelessWidget {
     }
   }
 
-  /// Get max content width for different screen sizes
+  /// Get max content width for different screen sizes. A landscape phone is
+  /// on the mobile layout but its home cards must not stretch full-bleed
+  /// across the rotated width, so it caps at the tablet reading width.
   static double maxContentWidth(BuildContext context) {
-    final screenType = getScreenType(context);
-    switch (screenType) {
+    switch (getScreenType(context)) {
       case ScreenType.desktop:
         return 1200;
       case ScreenType.tablet:
-        return 800;
+        return landscapePhoneMaxWidth;
       case ScreenType.mobile:
-        return double.infinity;
+        return isLandscapePhone(context)
+            ? landscapePhoneMaxWidth
+            : double.infinity;
     }
   }
 

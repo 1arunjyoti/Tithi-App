@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/format/date_only.dart';
 import '../core/format/festival_labels.dart';
 import '../core/locale/app_locale.dart';
 import '../features/countdown/providers/countdown_providers.dart';
@@ -24,6 +25,7 @@ import 'calendar_provider.dart';
 import 'locale_provider.dart';
 import 'location_provider.dart';
 import 'panchang_provider.dart';
+import 'primary_date_label_provider.dart';
 
 /// Exposes the [HomeWidgetService] as a shared const instance.
 /// Const constructor — no per-read allocation, no state to leak.
@@ -72,18 +74,43 @@ final homeWidgetSyncProvider = Provider<void>((ref) {
   // Widget labels follow the app language (see HomeWidgetService): a pure
   // language switch changes no dates, so without this the widget would keep
   // yesterday's language until the next countdown change.
-  ref.watch(localeProvider);
+  final locale = resolveAppLocale(ref.watch(localeProvider));
+  final l10n = _localizationsFor(locale);
 
   final targets = asyncTargets.valueOrNull;
-  if (targets != null) {
-    // Fire-and-forget: never block the build phase on IPC. unawaited
-    // documents the intentional no-await and satisfies the lint.
-    unawaited(
-      ref
-          .read(homeWidgetServiceProvider)
-          .updateFestivalCountdownWidget(targets),
+  if (targets == null) return;
+
+  // The in-app countdown tile paints the primary-calendar date line; the
+  // widget must show the same line, not a device-locale Gregorian date.
+  final dateLabels = <String, String>{};
+  for (final target in targets) {
+    final args = (
+      date: dateOnly(target.date),
+      gregorianPattern: 'MMM d',
+      locale: locale.languageCode,
     );
+    final part =
+        ref.watch(primaryCalendarDatePartProvider(args)).valueOrNull ??
+        formatLocalizedDate(target.date, 'MMM d', locale.languageCode);
+    dateLabels[target.id] =
+        '${formatLocalizedDate(target.date, 'EEE', locale.languageCode)}, '
+        '$part';
   }
+
+  // Fire-and-forget: never block the build phase on IPC. unawaited
+  // documents the intentional no-await and satisfies the lint.
+  unawaited(
+    ref
+        .read(homeWidgetServiceProvider)
+        .updateFestivalCountdownWidget(
+          targets,
+          title: l10n.festivalCountdowns,
+          emptyLabel: l10n.noCountdownsYet,
+          lang: locale.languageCode,
+          timeZoneId: ref.watch(placeClockProvider).zoneId,
+          dateLabels: dateLabels,
+        ),
+  );
 });
 
 /// Side-effect provider: keeps the hero and timing widgets fed with today's
@@ -169,6 +196,7 @@ final panchangWidgetSyncProvider = Provider<void>((ref) {
       refreshLabel: l10n.widgetOpenToRefresh,
       formatTime: (time) => formatLocalizedDate(time, 'jm', l10n.localeName),
       location: city,
+      timeZoneId: ref.watch(placeClockProvider).zoneId,
     );
 
     final timings = buildTimingsWidgetPayload(
@@ -177,6 +205,7 @@ final panchangWidgetSyncProvider = Provider<void>((ref) {
       l10n: l10n,
       lang: locale.languageCode,
       refreshLabel: l10n.widgetOpenToRefresh,
+      timeZoneId: ref.watch(placeClockProvider).zoneId,
     );
 
     unawaited(

@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/gestures/refresh_pull_physics.dart';
 import '../core/navigation/home_tab.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/calendar_provider.dart';
 import '../providers/home_cards_visibility_provider.dart';
+import '../providers/location_provider.dart';
 import '../providers/view_mode_provider.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_metrics.dart';
@@ -23,6 +25,7 @@ import '../features/hero/widgets/paksha_hero_card.dart';
 import '../widgets/responsive_layout.dart';
 import '../widgets/page_scaffold.dart';
 import '../widgets/home_widget_card.dart';
+import '../widgets/tithi_refresh_indicator.dart';
 import '../providers/home_widget_provider.dart';
 
 /// Main home screen with calendar and event list
@@ -105,21 +108,6 @@ class _HomeScreenState extends State<HomeScreen> {
           },
         ),
 
-        // Location refresh button
-        /*
-          Consumer(
-            builder: (context, ref, _) {
-              return IconButton(
-                icon: Icon(
-                  Icons.my_location_rounded,
-                  color: context.colors.onSurface,
-                ),
-                tooltip: l10n?.refreshLocation ?? 'Refresh Location',
-                onPressed: () => _refreshLocation(context, ref),
-              );
-            },
-          ),
-          */
         const SizedBox(width: AppSpacing.s8),
       ],
       floatingActionButton: widget.showJumpToToday
@@ -171,33 +159,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ), // Mobile layout remains exactly as before
     );
   }
-
-  /*
-  Future<void> _refreshLocation(BuildContext context, WidgetRef ref) async {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Theme.of(context).colorScheme.onPrimary,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.s12),
-            const Text('Fetching location...'),
-          ],
-        ),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-
-    ref.invalidate(currentLocationProvider);
-    // todayPanchangProvider depends on currentLocationProvider, so it will update automatically
-  }
-  */
 }
 
 class _JumpToTodayFab extends ConsumerWidget {
@@ -278,6 +239,16 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
     );
   }
 
+  /// Pull-to-refresh: replaces the shown place with a fresh device fix so a
+  /// user seeing the wrong city can re-run the calculation from where they
+  /// are now. The panchang providers watch the calculation location, so a fix
+  /// in a new ~1.1 km grid cell recomputes; one inside the same cell keeps
+  /// the current computation. Failures and Auto Location being off stay
+  /// silent: the indicator simply completes and the current place remains.
+  Future<void> _refreshLocation() async {
+    await refreshLocationFromDevice(ref);
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<int>(tabRevealProvider(HomeTab.today), (previous, next) {
@@ -319,116 +290,163 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
           // below instead: insetting the viewport here would stop the last
           // card above the gesture handle and leave a bare background band.
           bottom: false,
-          child: isScheduleView
-              // Schedule View
-              ? const ScheduleViewWidget()
-              // Calendar View — genuinely lazy: SliverList.builder creates
-              // each card on demand as it approaches the viewport, so
-              // offscreen cards neither build nor trigger their
-              // provider/fetch work until scrolled to. Each card paints
-              // behind its own RepaintBoundary.
-              : CustomScrollView(
-                  controller: _scrollController,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    // No entrance animation here: this is a SliverList, so
-                    // every card that scrolls into view mid-session is a
-                    // fresh mount and would re-run the stagger, putting a
-                    // Timer + opacity layer on the critical path of a fling
-                    // (and delaying the cards' own content fade-ins). Each
-                    // card still cross-fades its own skeleton → content
-                    // internally, which is the feedback that matters.
-                    // Paksha hero (redesign v3 faithful) — above calendar
-                    // (20px breath below). Kept in a SliverToBoxAdapter
-                    // (not the lazy list below) so scrolling down then back
-                    // up does not dispose + remount it: a remount replays its
-                    // AnimatedSize glide + AnimatedSwitcher fade, reading
-                    // as its own slide-down independent of the scroll.
-                    const SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.only(bottom: AppSpacing.s20),
-                        child: RepaintBoundary(child: PakshaHeroCard()),
+          // Pull down from the top to ask for a fresh device fix. Both home
+          // modes are scrollable from their top edge, so the gesture works in
+          // the calendar view and the schedule view alike. The scroll physics
+          // adds deliberate resistance so a casual top swipe does not arm it;
+          // the refresh shell replaces Material's round spinner with a slim
+          // progress line flush below the app bar.
+          // Landscape-phone cap: the scroll column stops at the tablet
+          // reading width instead of stretching full-bleed, while the
+          // gradient behind it (above) stays edge-to-edge.
+          child: _LandscapePhoneContentCap(
+            child: TithiRefreshIndicator(
+              onRefresh: _refreshLocation,
+            semanticsLabel:
+                AppLocalizations.of(context)?.refreshLocation ??
+                'Refresh Location',
+            child: isScheduleView
+                // Schedule View
+                ? const ScheduleViewWidget()
+                // Calendar View — genuinely lazy: SliverList.builder creates
+                // each card on demand as it approaches the viewport, so
+                // offscreen cards neither build nor trigger their
+                // provider/fetch work until scrolled to. Each card paints
+                // behind its own RepaintBoundary.
+                : CustomScrollView(
+                    controller: _scrollController,
+                    physics: const RefreshPullScrollPhysics(),
+                    slivers: [
+                      // No entrance animation here: this is a SliverList, so
+                      // every card that scrolls into view mid-session is a
+                      // fresh mount and would re-run the stagger, putting a
+                      // Timer + opacity layer on the critical path of a fling
+                      // (and delaying the cards' own content fade-ins). Each
+                      // card still cross-fades its own skeleton → content
+                      // internally, which is the feedback that matters.
+                      // Paksha hero (redesign v3 faithful) — above calendar
+                      // (20px breath below). Kept in a SliverToBoxAdapter
+                      // (not the lazy list below) so scrolling down then back
+                      // up does not dispose + remount it: a remount replays its
+                      // AnimatedSize glide + AnimatedSwitcher fade, reading
+                      // as its own slide-down independent of the scroll.
+                      const SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.only(bottom: AppSpacing.s20),
+                          child: RepaintBoundary(child: PakshaHeroCard()),
+                        ),
                       ),
-                    ),
-                    // Calendar View — genuinely lazy: SliverList.builder
-                    // creates each card on demand as it approaches the
-                    // viewport, so offscreen cards neither build nor trigger
-                    // their provider/fetch work until scrolled to. Each card
-                    // paints behind its own RepaintBoundary.
-                    SliverList.builder(
-                      itemCount: cards.length,
-                      itemBuilder: (context, index) {
-                        switch (cards[index]) {
-                          case _HomeCard.calendar:
-                            // Calendar.
-                            return const Padding(
-                              padding: EdgeInsets.only(bottom: AppSpacing.s16),
-                              child: RepaintBoundary(child: CalendarWidget()),
-                            );
-                          case _HomeCard.events:
-                            // Event list (uniform 16px gaps; cards carry
-                            // no vertical margin; gutter via theme).
-                            return Padding(
-                              padding: const EdgeInsets.only(
-                                left: AppTheme.homeCardGutter,
-                                right: AppTheme.homeCardGutter,
-                                bottom: AppSpacing.s16,
-                              ),
-                              child: RepaintBoundary(
-                                child: EventListWidget(
-                                  onSelectTab: widget.onSelectTab,
+                      // Calendar View — genuinely lazy: SliverList.builder
+                      // creates each card on demand as it approaches the
+                      // viewport, so offscreen cards neither build nor trigger
+                      // their provider/fetch work until scrolled to. Each card
+                      // paints behind its own RepaintBoundary.
+                      SliverList.builder(
+                        itemCount: cards.length,
+                        itemBuilder: (context, index) {
+                          switch (cards[index]) {
+                            case _HomeCard.calendar:
+                              // Calendar.
+                              return const Padding(
+                                padding: EdgeInsets.only(
+                                  bottom: AppSpacing.s16,
                                 ),
-                              ),
-                            );
-                          case _HomeCard.wisdom:
-                            // Daily Shloka (hideable in Settings).
-                            return const Padding(
-                              padding: EdgeInsets.only(bottom: AppSpacing.s16),
-                              child: RepaintBoundary(child: DailyQuoteWidget()),
-                            );
-                          case _HomeCard.countdowns:
-                            // Featured festival countdown (hideable).
-                            return const Padding(
-                              padding: EdgeInsets.only(
-                                left: AppTheme.homeCardGutter,
-                                right: AppTheme.homeCardGutter,
-                                bottom: AppSpacing.s16,
-                              ),
-                              child: RepaintBoundary(
-                                child: FestivalCountdownCard(),
-                              ),
-                            );
-                          case _HomeCard.widget:
-                            // Home screen widget affordance.
-                            return const Padding(
-                              padding: EdgeInsets.only(
-                                left: AppTheme.homeCardGutter,
-                                right: AppTheme.homeCardGutter,
-                              ),
-                              child: RepaintBoundary(
-                                child: HomeWidgetCard(showDismiss: true),
-                              ),
-                            );
-                        }
-                      },
-                    ),
-
-                    // Bottom padding for the FAB and the floating capsule.
-                    // The system inset is part of it: the viewport now runs
-                    // behind the gesture handle, so the last card needs this
-                    // much padding to rest clear of it.
-                    SliverToBoxAdapter(
-                      child: SizedBox(
-                        height:
-                            40 +
-                            widget.bottomInset +
-                            AppTheme.navigationBarInset(context),
+                                child: RepaintBoundary(child: CalendarWidget()),
+                              );
+                            case _HomeCard.events:
+                              // Event list (uniform 16px gaps; cards carry
+                              // no vertical margin; gutter via theme).
+                              return Padding(
+                                padding: const EdgeInsets.only(
+                                  left: AppTheme.homeCardGutter,
+                                  right: AppTheme.homeCardGutter,
+                                  bottom: AppSpacing.s16,
+                                ),
+                                child: RepaintBoundary(
+                                  child: EventListWidget(
+                                    onSelectTab: widget.onSelectTab,
+                                  ),
+                                ),
+                              );
+                            case _HomeCard.wisdom:
+                              // Daily Shloka (hideable in Settings).
+                              return const Padding(
+                                padding: EdgeInsets.only(
+                                  bottom: AppSpacing.s16,
+                                ),
+                                child: RepaintBoundary(
+                                  child: DailyQuoteWidget(),
+                                ),
+                              );
+                            case _HomeCard.countdowns:
+                              // Featured festival countdown (hideable).
+                              return const Padding(
+                                padding: EdgeInsets.only(
+                                  left: AppTheme.homeCardGutter,
+                                  right: AppTheme.homeCardGutter,
+                                  bottom: AppSpacing.s16,
+                                ),
+                                child: RepaintBoundary(
+                                  child: FestivalCountdownCard(),
+                                ),
+                              );
+                            case _HomeCard.widget:
+                              // Home screen widget affordance.
+                              return const Padding(
+                                padding: EdgeInsets.only(
+                                  left: AppTheme.homeCardGutter,
+                                  right: AppTheme.homeCardGutter,
+                                ),
+                                child: RepaintBoundary(
+                                  child: HomeWidgetCard(showDismiss: true),
+                                ),
+                              );
+                          }
+                        },
                       ),
-                    ),
-                  ],
-                ),
+
+                      // Bottom padding for the FAB and the floating capsule.
+                      // The system inset is part of it: the viewport now runs
+                      // behind the gesture handle, so the last card needs this
+                      // much padding to rest clear of it.
+                      SliverToBoxAdapter(
+                        child: SizedBox(
+                          height:
+                              40 +
+                              widget.bottomInset +
+                              AppTheme.navigationBarInset(context),
+                        ),
+                      ),
+                    ],
+                  ),
+            ),
+          ),
         ),
       ],
+    );
+  }
+}
+
+/// Caps the home scroll column at the tablet reading width while the phone
+/// is held sideways ([ResponsiveLayout.isLandscapePhone]); a no-op in every
+/// other window, where the column already fits or is capped by the wide
+/// layout's own `ConstrainedBox`. The ambient background lives outside this
+/// cap, so it keeps painting edge-to-edge.
+class _LandscapePhoneContentCap extends StatelessWidget {
+  const _LandscapePhoneContentCap({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ResponsiveLayout.isLandscapePhone(context)) return child;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: ResponsiveLayout.landscapePhoneMaxWidth,
+        ),
+        child: child,
+      ),
     );
   }
 }

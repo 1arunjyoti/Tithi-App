@@ -131,6 +131,62 @@ void main() {
       expect(location, isNotNull);
       expect(fake.currentPositionCalls, equals(1));
     });
+
+    test('toggling online place lookup refreshes cached city label', () async {
+      final fake = _ImmediateFixFake();
+      GeolocatorPlatform.instance = fake;
+      final service = LocationService(
+        onlineReverseGeocoder: (_, _) async => 'Connaught Place',
+      );
+      await service.init();
+
+      // First fetch with online lookup off -> uses offline index.
+      final offlineLoc = await service.getCurrentLocation();
+      expect(offlineLoc?.cityName, isNotNull);
+      expect(offlineLoc?.cityName, isNot('Connaught Place'));
+
+      // Enable online lookup -> next getCurrentLocation must not return the
+      // stale warm/memory cached offline label.
+      await service.setOnlinePlaceLookupEnabled(true);
+      final onlineLoc = await service.getCurrentLocation();
+      expect(onlineLoc?.cityName, equals('Connaught Place'));
+    });
+
+    test(
+      'a toggle during an in-flight lookup cannot return a stale label',
+      () async {
+        final fake = _ImmediateFixFake();
+        GeolocatorPlatform.instance = fake;
+        final firstLookup = Completer<String?>();
+        final started = Completer<void>();
+        var onlineCalls = 0;
+        final service = LocationService(
+          onlineReverseGeocoder: (_, _) async {
+            onlineCalls++;
+            if (onlineCalls == 1) {
+              started.complete();
+              return firstLookup.future;
+            }
+            return 'Connaught Place';
+          },
+        );
+        await service.init();
+        await service.setOnlinePlaceLookupEnabled(true);
+
+        final staleRequest = service.getCurrentLocation();
+        await started.future;
+
+        // Disable online lookup while the first reverse geocode is still open.
+        await service.setOnlinePlaceLookupEnabled(false);
+        final fresh = await service.getCurrentLocation();
+        firstLookup.complete('Stale Online');
+        final stale = await staleRequest;
+
+        expect(fresh?.cityName, isNot('Stale Online'));
+        expect(stale?.cityName, isNot('Stale Online'));
+        expect(stale?.cityName, fresh?.cityName);
+      },
+    );
   });
 
   group('LocationData metadata persistence', () {
@@ -595,21 +651,24 @@ void main() {
       expect(service.placeClock.zoneId, isNull);
     });
 
-    test('a manual pick stops live location and uses the place clock', () async {
-      // Arrange: live tracking is on, so the pick must override it.
-      final service = LocationService();
-      await service.init();
-      await service.setLocationEnabled(true);
+    test(
+      'a manual pick stops live location and uses the place clock',
+      () async {
+        // Arrange: live tracking is on, so the pick must override it.
+        final service = LocationService();
+        await service.init();
+        await service.setLocationEnabled(true);
 
-      // Act
-      await service.setHomeLocation(40.7128, -74.0060, 'New York');
+        // Act
+        await service.setHomeLocation(40.7128, -74.0060, 'New York');
 
-      // Assert: the selected place now wins in currentLocationProvider, and
-      // its clock - not the phone's - drives "today".
-      expect(await service.isLocationEnabled(), isFalse);
-      expect(service.placeClock.mode, PlaceClockMode.place);
-      expect(service.placeClock.zoneId, 'America/New_York');
-    });
+        // Assert: the selected place now wins in currentLocationProvider, and
+        // its clock - not the phone's - drives "today".
+        expect(await service.isLocationEnabled(), isFalse);
+        expect(service.placeClock.mode, PlaceClockMode.place);
+        expect(service.placeClock.zoneId, 'America/New_York');
+      },
+    );
 
     test('no location and no home falls back to the Delhi clock', () async {
       // Arrange
@@ -634,33 +693,203 @@ void main() {
       expect(service.placeClock.mode, PlaceClockMode.device);
     });
 
-    test('the background isolate derives the same clock from the box', () async {
-      // Arrange: WorkManager has no LocationService, only the Hive box.
+    test(
+      'the background isolate derives the same clock from the box',
+      () async {
+        // Arrange: WorkManager has no LocationService, only the Hive box.
+        final service = LocationService();
+        await service.init();
+        await service.setHomeLocation(40.7128, -74.0060, 'New York');
+        final box = await StorageService().openLocationSettingsBox();
+
+        // Act
+        final isolateClock = readPlaceClock(box);
+
+        // Assert: both isolates agree, so the day label and the reminder wall
+        // time cannot land on different clocks.
+        expect(isolateClock, service.placeClock);
+        expect(isolateClock.zoneId, 'America/New_York');
+      },
+    );
+
+    test(
+      'the isolate sees the device clock while live location is on',
+      () async {
+        // Arrange
+        final service = LocationService();
+        await service.init();
+        await service.setLocationEnabled(true);
+        final box = await StorageService().openLocationSettingsBox();
+
+        // Act / Assert
+        expect(readPlaceClock(box).mode, PlaceClockMode.device);
+      },
+    );
+  });
+
+  group('LocationService.refreshCurrentLocation', () {
+    test('bypasses memory cache and asks for a new fix', () async {
+      // Arrange: first fix is Delhi, cached by the normal path.
+      final fake = _MutableFixFake();
+      GeolocatorPlatform.instance = fake;
       final service = LocationService();
       await service.init();
-      await service.setHomeLocation(40.7128, -74.0060, 'New York');
-      final box = await StorageService().openLocationSettingsBox();
+      final first = await service.getCurrentLocation();
+      expect(first?.latitude, equals(28.6));
+
+      // The device moved to Mumbai; the normal 10s memory cache still serves
+      // the old place, which is what the user sees and pulls to fix.
+      fake.latitude = 19.0760;
+      fake.longitude = 72.8777;
+      final cached = await service.getCurrentLocation();
+      expect(cached?.latitude, equals(28.6));
+
+      // Act: pull-to-refresh must skip the warm/memory caches.
+      final fresh = await service.refreshCurrentLocation();
+
+      // Assert: the fresh fix replaces the cached place on screen and disk.
+      expect(fresh, isNotNull);
+      expect(fresh!.latitude, equals(19.0760));
+      expect(fresh.longitude, equals(72.8777));
+      final box = Hive.box(StorageService.locationSettingsBoxName);
+      expect(box.get('cached_lat'), equals(19.0760));
+      expect(box.get('cached_lng'), equals(72.8777));
+      final warm = await service.getCurrentLocation();
+      expect(warm?.latitude, equals(19.0760));
+    });
+
+    test('ignores the OS last-known fix and asks for a new position', () async {
+      // Arrange: the OS cache still holds the wrong city, while a live fix is
+      // available at the real place.
+      final fake = _MutableFixFake()
+        ..latitude = 19.0760
+        ..longitude = 72.8777
+        ..lastKnown = _position(28.61, 77.21);
+      GeolocatorPlatform.instance = fake;
+      final service = LocationService();
+      await service.init();
 
       // Act
-      final isolateClock = readPlaceClock(box);
+      final fresh = await service.refreshCurrentLocation();
 
-      // Assert: both isolates agree, so the day label and the reminder wall
-      // time cannot land on different clocks.
-      expect(isolateClock, service.placeClock);
-      expect(isolateClock.zoneId, 'America/New_York');
+      // Assert: the stale last-known place was never even consulted.
+      expect(fake.lastKnownCalls, equals(0));
+      expect(fresh?.latitude, equals(19.0760));
+      expect(fresh?.longitude, equals(72.8777));
     });
 
-    test('the isolate sees the device clock while live location is on', () async {
-      // Arrange
+    test('returns null when no fresh fix is available', () async {
+      // Arrange: every fix attempt times out.
+      final fake = _AlwaysTimingOutFake();
+      GeolocatorPlatform.instance = fake;
       final service = LocationService();
       await service.init();
-      await service.setLocationEnabled(true);
-      final box = await StorageService().openLocationSettingsBox();
 
-      // Act / Assert
-      expect(readPlaceClock(box).mode, PlaceClockMode.device);
+      // Act
+      final fresh = await service.refreshCurrentLocation();
+
+      // Assert: null tells the UI to keep the shown place and report failure.
+      expect(fresh, isNull);
     });
+
+    test(
+      'reuses a just-obtained fix for 15 s, then forces a fresh one',
+      () async {
+        // Arrange
+        var now = DateTime(2026, 12, 21, 12);
+        final fake = _MutableFixFake()
+          ..latitude = 19.0760
+          ..longitude = 72.8777;
+        GeolocatorPlatform.instance = fake;
+        final service = LocationService(now: () => now);
+        await service.init();
+
+        final first = await service.refreshCurrentLocation();
+        expect(first?.latitude, equals(19.0760));
+        expect(fake.currentPositionCalls, equals(1));
+        final forcedSettings = fake.requestedSettings.single as AndroidSettings;
+        expect(forcedSettings.timeLimit, equals(const Duration(seconds: 5)));
+
+        // A second pull right after reuses the fresh fix; it must not wait for
+        // another GPS acquisition.
+        fake.latitude = 12.9716;
+        fake.longitude = 77.5946;
+        final reused = await service.refreshCurrentLocation();
+        expect(reused?.latitude, equals(19.0760));
+        expect(fake.currentPositionCalls, equals(1));
+
+        // Once the short reuse window expires, the pull asks for a new fix.
+        now = now.add(const Duration(seconds: 16));
+        final fresh = await service.refreshCurrentLocation();
+        expect(fresh?.latitude, equals(12.9716));
+        expect(fake.currentPositionCalls, equals(2));
+      },
+    );
+
+    test(
+      'joins an in-flight refresh instead of starting another fix',
+      () async {
+        // Arrange: the first fix stays pending until [release] completes.
+        final fake = _ControlledFixFake();
+        GeolocatorPlatform.instance = fake;
+        final service = LocationService();
+        await service.init();
+
+        final first = service.refreshCurrentLocation();
+        await fake.started.future;
+        final second = service.refreshCurrentLocation();
+        expect(identical(first, second), isTrue);
+
+        // Act
+        fake.release.complete();
+        final results = await Future.wait([first, second]);
+
+        // Assert: one location request was shared by both pulls.
+        expect(fake.currentPositionCalls, equals(1));
+        expect(results[0]?.latitude, equals(19.0760));
+        expect(identical(results[0], results[1]), isTrue);
+      },
+    );
   });
+}
+
+Position _position(double latitude, double longitude) => Position(
+  longitude: longitude,
+  latitude: latitude,
+  timestamp: DateTime.now(),
+  accuracy: 15,
+  altitude: 0,
+  altitudeAccuracy: 1,
+  heading: 0,
+  headingAccuracy: 1,
+  speed: 0,
+  speedAccuracy: 1,
+);
+
+/// Mutable fix fake for manual-refresh tests: tracks whether the OS last-known
+/// cache was consulted and can hand out a separate coarse position.
+class _MutableFixFake extends TimeoutThenFixFake {
+  double latitude = 28.6;
+  double longitude = 77.2;
+  Position? lastKnown;
+  int lastKnownCalls = 0;
+
+  @override
+  Future<Position?> getLastKnownPosition({
+    bool forceLocationManager = false,
+  }) async {
+    lastKnownCalls++;
+    return lastKnown;
+  }
+
+  @override
+  Future<Position> getCurrentPosition({
+    LocationSettings? locationSettings,
+  }) async {
+    currentPositionCalls++;
+    requestedSettings.add(locationSettings);
+    return _position(latitude, longitude);
+  }
 }
 
 class _ImmediateFixFake extends TimeoutThenFixFake {
@@ -714,6 +943,23 @@ class _AlwaysTimingOutFake extends TimeoutThenFixFake {
     currentPositionCalls++;
     requestedSettings.add(locationSettings);
     throw TimeoutException('GPS fix timed out');
+  }
+}
+
+/// Fake whose first fix stays pending until the test releases it.
+class _ControlledFixFake extends TimeoutThenFixFake {
+  final Completer<void> started = Completer<void>();
+  final Completer<void> release = Completer<void>();
+
+  @override
+  Future<Position> getCurrentPosition({
+    LocationSettings? locationSettings,
+  }) async {
+    currentPositionCalls++;
+    requestedSettings.add(locationSettings);
+    if (!started.isCompleted) started.complete();
+    await release.future;
+    return _position(19.0760, 72.8777);
   }
 }
 

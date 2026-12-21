@@ -3,10 +3,9 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
-import 'package:intl/intl.dart';
 
-import '../core/format/festival_labels.dart';
 import '../features/countdown/providers/countdown_providers.dart';
+import '../features/home_widget/domain/countdown_widget_payload.dart';
 import '../features/home_widget/domain/panchang_widget_payload.dart';
 import 'storage_service.dart';
 
@@ -47,8 +46,9 @@ enum HomeWidgetKind {
 
 /// Syncs panchang data to the Android home screen widgets.
 ///
-/// Festival countdowns are stored as a JSON array under
-/// `festival_widget_data`; the panchang widgets read two more documents:
+/// Festival countdowns are stored as one JSON object under
+/// [kCountdownWidgetDataKey] (`title`, `emptyLabel`, `lang`, `timeZone`,
+/// `items`); the panchang widgets read two more documents:
 /// [kHeroWidgetDataKey] (one object) and [kTimingsWidgetDataKey] (today and
 /// tomorrow, all windows). All keys are read natively from
 /// `HomeWidgetPreferences`.
@@ -64,13 +64,8 @@ enum HomeWidgetKind {
 class HomeWidgetService {
   const HomeWidgetService();
 
-  static const String _dataKey = 'festival_widget_data';
   static const String _themeKey = 'widget_theme_override';
   static const String _themeMigrationKey = 'widget_theme_own_migration_v1';
-
-  /// Cached formatters — DateFormat construction is expensive, reuse instances.
-  static final DateFormat _dateLabelFormat = DateFormat('EEE, MMM d');
-  static final DateFormat _isoFormat = DateFormat('yyyy-MM-dd');
 
   /// Dedup caches: skip platform-channel IPC when a payload is unchanged.
   /// Guarded by Dart's single-threaded event loop — no locking needed.
@@ -78,46 +73,43 @@ class HomeWidgetService {
   static String? _lastHeroPayload;
   static String? _lastTimingsPayload;
 
+  /// Persists and repaints the festival-countdown widget.
+  ///
+  /// [title], [emptyLabel] and [lang] are the app's localized strings, so the
+  /// widget never falls back to the device language. [dateLabels] carries the
+  /// primary-calendar date line per target id (see
+  /// `features/home_widget/domain/countdown_widget_payload.dart`).
+  /// [timeZoneId] is the place clock's zone, used by the native midnight
+  /// recompute so the day counts stay on the app's calendar day.
   Future<void> updateFestivalCountdownWidget(
-    List<FestivalCountdownTarget> targets,
-  ) async {
+    List<FestivalCountdownTarget> targets, {
+    required String title,
+    required String emptyLabel,
+    required String lang,
+    String? timeZoneId,
+    Map<String, String> dateLabels = const {},
+  }) async {
     if (!Platform.isAndroid) return;
 
     try {
       await _migrateWidgetThemeOnce();
 
-      // Persist all countdowns (bounded to 20 for IPC safety — each entry is
-      // ~100 bytes, so even 20 items is ~2KB). The native ListView shows every
-      // item and scrolls internally when the widget is too small to fit them,
-      // so nothing is ever hidden or truncated by size.
-      // take() is lazy; toList(growable: false) avoids over-allocation.
-      final limited = targets.take(20).toList(growable: false);
-      // Status labels follow the app language (saved locale, else English)
-      // so the widget matches the app when freshly synced. The native side
-      // keeps these labels while the day count is unchanged and only
-      // re-renders labels in the device language after a midnight rollover
-      // without the app running (see WidgetCountdownData).
-      final lang = _savedLanguageCode();
-      final payload = limited
-          .map((t) {
-            final dateLabel = _dateLabelFormat.format(t.date);
-            final statusLabel = _statusLabel(t, lang);
-            return {
-              'title': t.title,
-              'name': festivalDisplayName(festival: t.festival, locale: lang),
-              'date': _isoFormat.format(t.date),
-              'dateLabel': dateLabel,
-              'daysRemaining': t.daysRemaining,
-              'statusLabel': statusLabel,
-              'lang': lang,
-            };
-          })
-          .toList(growable: false);
+      final payload = buildCountdownWidgetPayload(
+        targets: targets,
+        title: title,
+        emptyLabel: emptyLabel,
+        lang: lang,
+        timeZoneId: timeZoneId,
+        dateLabels: dateLabels,
+      );
 
       final jsonString = jsonEncode(payload);
       if (jsonString == _lastSyncedPayload) return;
 
-      await HomeWidget.saveWidgetData<String>(_dataKey, jsonString);
+      await HomeWidget.saveWidgetData<String>(
+        kCountdownWidgetDataKey,
+        jsonString,
+      );
       // Cache only after the repaint broadcast succeeds: a failed notify
       // must be retried by the next sync, not masked by the dedup cache.
       if (await _notify(HomeWidgetKind.countdowns)) {
@@ -178,47 +170,6 @@ class HomeWidgetService {
     } catch (e) {
       debugPrint('HomeWidgetService panchang update failed: $e');
     }
-  }
-
-  /// App language saved by LocaleNotifier ('locale' key), else English.
-  /// Read best-effort at sync time (no Ref here); unknown codes fall back.
-  static String _savedLanguageCode() {
-    try {
-      final box = StorageService().getSettingsBox();
-      final code = box.get('locale');
-      if (code is String && _statusToday.containsKey(code)) return code;
-    } catch (_) {
-      // Fall through to English.
-    }
-    return 'en';
-  }
-
-  static const _statusToday = {
-    'en': 'Today',
-    'hi': 'आज',
-    'bn': 'আজ',
-    'sa': 'अद्य',
-  };
-
-  static const _statusTomorrow = {
-    'en': 'Tomorrow',
-    'hi': 'कल',
-    'bn': 'আগামীকাল',
-    'sa': 'श्वः',
-  };
-
-  static const _statusDaysToGo = {
-    'en': '{days} days to go',
-    'hi': '{days} दिन बाकी',
-    'bn': '{days} দিন বাকি',
-    'sa': '{days} दिनानि शेषाणि',
-  };
-
-  static String _statusLabel(FestivalCountdownTarget t, String lang) {
-    if (t.isToday) return _statusToday[lang] ?? _statusToday['en']!;
-    if (t.isTomorrow) return _statusTomorrow[lang] ?? _statusTomorrow['en']!;
-    final template = _statusDaysToGo[lang] ?? _statusDaysToGo['en']!;
-    return template.replaceFirst('{days}', t.daysRemaining.toString());
   }
 
   /// One-time migration: the widget theme used to mirror the app theme and was

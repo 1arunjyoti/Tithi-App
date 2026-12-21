@@ -4,11 +4,14 @@
          the widget automatically follows the device dark theme. -->
     <color name="widget_background">#FF1E1E1E</color>
     <color name="widget_item_background">#FF2A2A2A</color>
-    <color name="widget_badge_background">#FF2A2A2A</color>
     <color name="widget_primary_text">#FFFFA000</color>
     <color name="widget_title_text">#FFE0E0E0</color>
     <color name="widget_secondary_text">#FFBDBDBD</color>
     <color name="widget_hint_text">#FF757575</color>
+    <color name="widget_accent">#FFFFE082</color>
+    <color name="widget_accent_text">#FFFFE082</color>
+    <color name="widget_pill_fill">#0FFFE082</color>
+    <color name="widget_divider">#1A808080</color>
     <color name="widget_hero_text">#FFFFFFFF</color>
     <color name="widget_hero_muted">#FFD6D6D6</color>
     <color name="widget_hero_accent">#FFFFE082</color>

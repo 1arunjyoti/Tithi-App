@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -10,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'package:nominatim_geocoding/nominatim_geocoding.dart';
 
 import 'storage_service.dart';
+import '../core/location/country_names.dart';
 import '../core/location/location_defaults.dart';
 import '../core/location/place_clock.dart';
 import '../core/location/timezone_resolver.dart';
@@ -134,42 +136,76 @@ class PlaceSearchResult {
 
 /// Offline city entry for reverse-geocoding fallback (no network needed).
 class _OfflineCity {
-  const _OfflineCity({
+  _OfflineCity({
     required this.city,
     required this.admin,
+    required this.country,
     required this.latitude,
     required this.longitude,
-    required this.population,
-  });
+    required this.rank,
+  }) : cityLower = city.toLowerCase(),
+       adminLower = admin.toLowerCase();
 
   final String city;
   final String admin;
+  final String country;
   final double latitude;
   final double longitude;
-  final int population;
+  final String cityLower;
+  final String adminLower;
+
+  /// Compact importance tier shipped instead of population data:
+  /// 5 = national capital, 4 = first-order seat or major city,
+  /// 3 = second-order seat or large city, 2 = town / third-order seat,
+  /// 1 = small town, 0 = other qualifying settlement.
+  final int rank;
 
   factory _OfflineCity.fromJson(Map<String, dynamic> json) {
     return _OfflineCity(
       city: json['city'] as String,
       admin: (json['admin'] as String?) ?? '',
+      country: (json['country'] as String?) ?? 'IN',
       latitude: (json['lat'] as num).toDouble(),
       longitude: (json['lng'] as num).toDouble(),
-      population: (json['pop'] as num?)?.toInt() ?? 0,
+      rank: ((json['rank'] as num?)?.toInt() ?? 0).clamp(0, 5).toInt(),
     );
   }
+}
+
+/// Top-level isolate decoder for `assets/data/cities.json.gz`.
+List<_OfflineCity> _decodeOfflineCities(Uint8List gzippedBytes) {
+  final jsonBytes = gzip.decode(gzippedBytes);
+  final decoded = jsonDecode(utf8.decode(jsonBytes)) as List<dynamic>;
+  final cities = <_OfflineCity>[];
+  for (final entry in decoded) {
+    try {
+      if (entry is Map<String, dynamic>) {
+        final city = _OfflineCity.fromJson(entry);
+        if (city.city.isNotEmpty) {
+          cities.add(city);
+        }
+      }
+    } catch (_) {
+      // Skip malformed entries.
+      continue;
+    }
+  }
+  return cities;
 }
 
 /// Online reverse geocode seam: returns a place name for coordinates, or
 /// null. Production uses Nominatim; tests inject a counting fake so no real
 /// network call is needed to prove the offline-first/gating behaviour.
-typedef OnlineReverseGeocoder =
-    Future<String?> Function(double latitude, double longitude);
+typedef OnlineReverseGeocoder = Future<String?> Function(
+  double latitude,
+  double longitude,
+);
 
 /// FOSS-compatible location service
 /// Uses native Android LocationManager (not Google Play Services)
-/// Place naming is offline-first (bundled city index); OpenStreetMap
-/// Nominatim is consulted only on an offline miss and only when the user
-/// has opted in to online place lookup (off by default).
+/// Place naming uses the bundled offline city index by default (no network).
+/// When the user opts in to online place lookup, OpenStreetMap Nominatim is
+/// tried first and the bundled offline city index is used as a fallback.
 class LocationService {
   /// [httpClient] is for tests: production callers use the default lazily
   /// created client (see [_httpClient]). An injected client is owned by the
@@ -177,14 +213,21 @@ class LocationService {
   ///
   /// [onlineReverseGeocoder] is likewise a test seam for the Nominatim
   /// reverse-geocode call (see [OnlineReverseGeocoder]).
-  LocationService({http.Client? httpClient, this._onlineReverseGeocoder})
-    : _injectedHttpClient = httpClient,
-      _ownsHttpClient = httpClient == null;
+  ///
+  /// [now] is a test seam for the manual-refresh reuse window.
+  LocationService({
+    http.Client? httpClient,
+    this._onlineReverseGeocoder,
+    DateTime Function()? now,
+  }) : _injectedHttpClient = httpClient,
+       _ownsHttpClient = httpClient == null,
+       _now = now ?? DateTime.now;
 
   static const String _keyFirstLaunch = 'first_launch';
   static const String _keyLocationEnabled = 'location_enabled';
   static const String _keyOnlineLookupEnabled = 'online_place_lookup_enabled';
   static const String _keyCachedCity = 'cached_city';
+  static const String _keyCachedCityVersion = 'cached_city_index_version';
   static const String _keyCachedLat = 'cached_lat';
   static const String _keyCachedLng = 'cached_lng';
   static const String _keyCachedAtMs = 'cached_at_ms';
@@ -196,9 +239,14 @@ class LocationService {
   static const String _keyHomeLat = 'home_lat';
   static const String _keyHomeLng = 'home_lng';
   static const String _keyHomeAddress = 'home_address';
+  static const String _keyHomeAddressVersion = 'home_address_index_version';
   static const String _keyHomeAltitude = 'home_altitude';
   static const String _keyHomeTimezone = 'home_timezone';
   static const String _keyHomeTimezoneSource = 'home_timezone_source';
+
+  /// Bumped whenever the bundled city index changes in a way that alters
+  /// offline labels, so labels persisted by older datasets are re-resolved.
+  static const int _offlineCityIndexVersion = 2;
 
   /// Contactable User-Agent required by the OSM Nominatim usage policy.
   /// Names the app and gives a contact point instead of a library default.
@@ -222,6 +270,7 @@ class LocationService {
   final http.Client? _injectedHttpClient;
   final OnlineReverseGeocoder? _onlineReverseGeocoder;
   final bool _ownsHttpClient;
+  final DateTime Function() _now;
   http.Client? _ownedHttpClient;
 
   /// User opt-in for any place-service network use (Nominatim reverse
@@ -245,9 +294,28 @@ class LocationService {
 
   // In-memory cache for request deduplication and short-term caching
   Future<LocationData?>? _pendingLocationRequest;
+  int _pendingGeneration = -1;
   LocationData? _memoryCachedLocation;
   DateTime? _lastFetchTime;
+  int _memoryCacheGeneration = -1;
+
+  /// Last successful forced refresh and the in-flight one, so a second pull
+  /// right after the first reuses or joins it instead of starting another
+  /// cold GPS fix. Cleared whenever the lookup rules or place cache change.
+  Future<LocationData?>? _pendingManualRefresh;
+  LocationData? _lastForcedFix;
+  DateTime? _lastForcedFixAt;
+
+  /// Generation whose resolution rules produced the persisted cache. Bumped
+  /// whenever a lookup-affecting setting changes so the stale warm cache is
+  /// bypassed and re-resolved with the new rules.
+  int _lookupGeneration = 0;
+  int _warmCacheGeneration = 0;
+  int _homeLabelGeneration = -1;
+  Future<LocationData?>? _pendingHomeLabelRequest;
+  int _pendingHomeLabelGeneration = -1;
   static const Duration _cacheDuration = Duration(seconds: 10);
+  static const Duration _manualRefreshReuseWindow = Duration(seconds: 15);
   static const Duration _backgroundRefreshThreshold = Duration(minutes: 15);
 
   /// Last fix written to storage, loaded once by [init].
@@ -257,8 +325,34 @@ class LocationService {
   /// what lets a cold start paint before GPS (and the geocoder) answer.
   LocationData? _persistedLocation;
 
-  /// Initialize the location service
+  Future<void>? _initFuture;
+  Future<void>? _offlineCitiesLoad;
+
+  /// Full initialization: fast bootstrap plus the bundled city index.
+  ///
+  /// Kept for tests, background isolates and callers that need offline place
+  /// naming immediately. The UI startup path uses [initFast] and lets the
+  /// index load lazily on the first reverse geocode/search.
   Future<void> init() async {
+    await initFast();
+    await loadOfflineCities();
+  }
+
+  /// Fast bootstrap: Hive, settings, cached place and timezone metadata.
+  ///
+  /// Deliberately does **not** decode `assets/data/cities.json.gz`: that is a
+  /// multi-megabyte isolate decode and used to hold the splash screen open on
+  /// every launch. [getCityName] and [searchPlaces] call
+  /// [loadOfflineCities] when they actually need the index.
+  Future<void> initFast() {
+    final existing = _initFuture;
+    if (existing != null) return existing;
+    final future = _initFast();
+    _initFuture = future;
+    return future;
+  }
+
+  Future<void> _initFast() async {
     if (_isInitialized) return;
 
     try {
@@ -277,10 +371,6 @@ class LocationService {
         await _ensureNominatimInit();
       }
 
-      // Load offline city index (best-effort: offline labels still work
-      // even if Nominatim is unreachable).
-      await _loadOfflineCities();
-
       // Phase 0 migration: older boxes have coordinates but no zone. Resolve
       // and persist it once so locations become self-describing.
       await _backfillPlaceMetadata();
@@ -295,6 +385,15 @@ class LocationService {
         // A corrupt cache must not fail location init: the next fix rewrites it.
         debugPrint('Cached place unreadable ($error); starting without it.');
         _persistedLocation = null;
+      }
+      // Labels written by an older bundled city index must be re-resolved
+      // instead of being served from the warm cache after an app update.
+      if (_persistedLocation != null &&
+          _box?.get(_keyCachedCityVersion) != _offlineCityIndexVersion) {
+        _warmCacheGeneration = -1;
+      }
+      if (_box?.get(_keyHomeAddressVersion) == _offlineCityIndexVersion) {
+        _homeLabelGeneration = _lookupGeneration;
       }
       StartupTimeline.mark('place-seeded', {
         'saved': _persistedLocation != null,
@@ -312,6 +411,14 @@ class LocationService {
       rethrow;
     }
   }
+
+  /// Loads the bundled city index once, on first use.
+  ///
+  /// Safe to call repeatedly: concurrent callers share the same future, and a
+  /// failed load leaves the index empty so place naming falls back to cached
+  /// labels instead of failing startup.
+  Future<void> loadOfflineCities() =>
+      _offlineCitiesLoad ??= _loadOfflineCities();
 
   /// Check if this is the first app launch
   Future<bool> isFirstLaunch() async {
@@ -355,6 +462,24 @@ class LocationService {
   Future<void> setLocationEnabled(bool enabled) async {
     _ensureInitialized();
     await _box?.put(_keyLocationEnabled, enabled);
+    _invalidatePlaceCache();
+  }
+
+  /// Drops both memory and persisted-warm cache validity after a setting that
+  /// changes how the place label is resolved (auto location on/off, online
+  /// lookup on/off). In-flight requests keep their own generation and cannot
+  /// overwrite the refreshed cache.
+  void _invalidatePlaceCache() {
+    _lookupGeneration++;
+    _memoryCachedLocation = null;
+    _lastFetchTime = null;
+    _memoryCacheGeneration = -1;
+    _pendingLocationRequest = null;
+    _pendingGeneration = -1;
+    _lastForcedFix = null;
+    _lastForcedFixAt = null;
+    _pendingHomeLabelRequest = null;
+    _pendingHomeLabelGeneration = -1;
   }
 
   /// Whether the user opted in to online place lookup (Nominatim reverse
@@ -375,6 +500,7 @@ class LocationService {
   Future<void> setOnlinePlaceLookupEnabled(bool enabled) async {
     _onlineLookupEnabled = enabled;
     await _box?.put(_keyOnlineLookupEnabled, enabled);
+    _invalidatePlaceCache();
   }
 
   /// Runs [NominatimGeocoding.init] at most once per instance, lazily, so
@@ -402,62 +528,142 @@ class LocationService {
 
   /// Get current location with city name
   /// Uses forceLocationManager: true for FOSS compatibility (no Google Play Services)
-  Future<LocationData?> getCurrentLocation() async {
+  Future<LocationData?> getCurrentLocation() => _resolveLocation(force: false);
+
+  /// Forces a fresh device fix for an explicit user refresh (pull-to-refresh).
+  ///
+  /// Supersedes any in-flight background fetch, then skips the 10 s memory
+  /// cache, the 15 min warm-cache window and the OS last-known position: that
+  /// cached place is exactly what the user is trying to replace. A second pull
+  /// within [_manualRefreshReuseWindow] reuses the just-obtained fix (or joins
+  /// the one still in flight), so a quick double pull does not pay for another
+  /// cold GPS acquisition. Returns null when no fresh fix could be obtained;
+  /// the persisted place stays in effect so callers can keep showing it.
+  Future<LocationData?> refreshCurrentLocation() {
     _ensureInitialized();
 
-    // Check short-term memory cache (deduplication)
-    if (_memoryCachedLocation != null &&
-        _lastFetchTime != null &&
-        DateTime.now().difference(_lastFetchTime!) < _cacheDuration) {
+    final pending = _pendingManualRefresh;
+    if (pending != null) return pending;
+
+    final recent = _lastForcedFix;
+    final recentAt = _lastForcedFixAt;
+    if (recent != null &&
+        recentAt != null &&
+        _now().difference(recentAt) < _manualRefreshReuseWindow) {
       if (kDebugMode) {
-        print(
-          'Returning memory cached location (valid for ${_cacheDuration.inSeconds}s)',
-        );
+        print('Reusing fresh forced location fix');
       }
-      return _memoryCachedLocation;
+      return Future.value(recent);
     }
 
-    // Check if a request is already in progress
-    if (_pendingLocationRequest != null) {
-      if (kDebugMode) {
-        print('Joining pending location request');
+    // A new generation makes a slow background/launch fetch discard its
+    // result instead of overwriting the user's explicit refresh.
+    _invalidatePlaceCache();
+    final request = _resolveLocation(force: true);
+    late final Future<LocationData?> tracked;
+    tracked = request.whenComplete(() {
+      if (identical(_pendingManualRefresh, tracked)) {
+        _pendingManualRefresh = null;
       }
-      return _pendingLocationRequest;
-    }
+    });
+    _pendingManualRefresh = tracked;
+    return tracked;
+  }
 
-    // Warm-cache strategy:
-    // If we have persisted location and app has not been backgrounded for
-    // longer than threshold, use cached location immediately.
-    final cachedLocation = await _getCachedLocation();
-    if (cachedLocation != null && !await _shouldRefreshAfterBackground()) {
-      if (kDebugMode) {
-        print(
-          'Returning persisted warm cache (background <= ${_backgroundRefreshThreshold.inMinutes}m)',
-        );
+  Future<LocationData?> _resolveLocation({required bool force}) async {
+    _ensureInitialized();
+
+    while (true) {
+      final generation = _lookupGeneration;
+
+      if (!force) {
+        // Check short-term memory cache (deduplication) for the current rules.
+        if (_memoryCacheGeneration == generation &&
+            _memoryCachedLocation != null &&
+            _lastFetchTime != null &&
+            DateTime.now().difference(_lastFetchTime!) < _cacheDuration) {
+          if (kDebugMode) {
+            print(
+              'Returning memory cached location (valid for ${_cacheDuration.inSeconds}s)',
+            );
+          }
+          return _memoryCachedLocation;
+        }
+
+        // Join a pending request only when it was started under the same
+        // lookup settings. A toggle while a fetch is in flight starts a fresh
+        // request instead of returning the stale city label.
+        final pending = _pendingLocationRequest;
+        if (pending != null && _pendingGeneration == generation) {
+          if (kDebugMode) {
+            print('Joining pending location request');
+          }
+          return pending;
+        }
+
+        // Warm-cache strategy: use the persisted place immediately only if it
+        // was not invalidated by a lookup-setting toggle and the app has not
+        // been backgrounded for longer than threshold.
+        if (_warmCacheGeneration == generation) {
+          final cachedLocation = await _getCachedLocation();
+          if (_lookupGeneration != generation) continue;
+          if (cachedLocation != null &&
+              !await _shouldRefreshAfterBackground()) {
+            if (_lookupGeneration != generation) continue;
+            if (kDebugMode) {
+              print(
+                'Returning persisted warm cache (background <= ${_backgroundRefreshThreshold.inMinutes}m)',
+              );
+            }
+            _memoryCachedLocation = cachedLocation;
+            _memoryCacheGeneration = generation;
+            _lastFetchTime = DateTime.now();
+            _persistedLocation = cachedLocation;
+            return cachedLocation;
+          }
+          if (_lookupGeneration != generation) continue;
+        }
       }
-      _memoryCachedLocation = cachedLocation;
-      _lastFetchTime = DateTime.now();
-      return cachedLocation;
-    }
 
-    // Create new request
-    _pendingLocationRequest = _fetchLocation();
-
-    try {
-      final result = await _pendingLocationRequest;
-      // Update memory cache
-      if (result != null) {
-        _memoryCachedLocation = result;
-        _lastFetchTime = DateTime.now();
+      // Create a fresh request tagged with the current generation.
+      final request = _fetchLocation(generation, force: force);
+      _pendingLocationRequest = request;
+      _pendingGeneration = generation;
+      try {
+        final result = await request;
+        // A toggle (or a manual refresh) while this fetch was in flight
+        // invalidates its label: loop again so the caller gets a result
+        // resolved under the new state.
+        if (_lookupGeneration != generation) continue;
+        if (result != null) {
+          _memoryCachedLocation = result;
+          _memoryCacheGeneration = generation;
+          _lastFetchTime = _now();
+          _persistedLocation = result;
+          if (force) {
+            _lastForcedFix = result;
+            _lastForcedFixAt = _now();
+          }
+        }
+        return result;
+      } finally {
+        if (identical(_pendingLocationRequest, request)) {
+          _pendingLocationRequest = null;
+          _pendingGeneration = -1;
+        }
       }
-      return result;
-    } finally {
-      // Clear pending request flag
-      _pendingLocationRequest = null;
     }
   }
 
-  Future<LocationData?> _fetchLocation() async {
+  Future<LocationData?> _fetchLocation(
+    int generation, {
+    bool force = false,
+  }) async {
+    // An explicit refresh reports "unavailable" rather than handing back the
+    // same persisted place the user wanted to replace.
+    Future<LocationData?> fallback() async =>
+        force ? null : _cachedPlaceForGeneration(generation);
+
     try {
       // Check if location services are enabled
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
@@ -465,7 +671,7 @@ class LocationService {
         if (kDebugMode) {
           print('Location services are disabled');
         }
-        return await _getCachedLocation();
+        return await fallback();
       }
 
       // Check permission
@@ -478,25 +684,37 @@ class LocationService {
         if (kDebugMode) {
           print('Location permission denied – skipping auto-request');
         }
-        return await _getCachedLocation();
+        return await fallback();
       }
 
       if (permission == LocationPermission.deniedForever) {
         if (kDebugMode) {
           print('Location permission permanently denied');
         }
-        return await _getCachedLocation();
+        return await fallback();
       }
 
-      // Try to get last known position first (faster).
-      Position? position = await Geolocator.getLastKnownPosition();
+      // Try to get last known position first (faster), except for an explicit
+      // refresh: the OS cache may be the stale place the user is replacing.
+      Position? position;
+      if (!force) {
+        position = await Geolocator.getLastKnownPosition();
+      }
 
-      // If no last known position, get current position
-      // Android uses LocationManager (FOSS), with a fused fallback.
-      position ??= await getCurrentPositionWithFallback();
+      // If no last known position, get current position.
+      // Android uses LocationManager (FOSS), with a fused fallback. Manual
+      // refresh fails fast instead of holding the pull indicator up to 50 s.
+      position ??= await getCurrentPositionWithFallback(
+        fossTimeout: force
+            ? const Duration(seconds: 5)
+            : const Duration(seconds: 30),
+        fusedTimeout: force
+            ? const Duration(seconds: 5)
+            : const Duration(seconds: 20),
+      );
 
-      // Get city name via reverse geocoding (offline-first; online only
-      // on a miss and only when the user opted in — see getCityName)
+      // Get city name via reverse geocoding (online-first when the user has
+      // opted in, otherwise offline-only — see getCityName).
       var cityName = await getCityName(position.latitude, position.longitude);
       // Preserve last known label when both lookups fail.
       cityName ??= (await _getCachedLocation())?.cityName;
@@ -510,16 +728,9 @@ class LocationService {
         position.longitude,
       );
 
-      // Cache the location
-      await _cacheLocation(
-        position.latitude,
-        position.longitude,
-        cityName,
-        altitudeMeters: altitudeMeters,
-        timezone: timezone,
-      );
-
-      return LocationData(
+      // Cache the location only if settings did not change while this fetch
+      // was in flight.
+      final result = LocationData(
         latitude: position.latitude,
         longitude: position.longitude,
         cityName: cityName,
@@ -527,12 +738,62 @@ class LocationService {
         altitudeMeters: altitudeMeters,
         timezoneId: timezone.id,
       );
+      if (_lookupGeneration == generation) {
+        await _cacheLocation(
+          position.latitude,
+          position.longitude,
+          cityName,
+          altitudeMeters: altitudeMeters,
+          timezone: timezone,
+        );
+        // The toggle may have landed while the cache write was awaiting.
+        if (_lookupGeneration == generation) {
+          _warmCacheGeneration = generation;
+          _persistedLocation = result;
+        }
+      }
+
+      return result;
     } catch (e) {
       if (kDebugMode) {
         print('Error getting location: $e');
       }
-      return await _getCachedLocation();
+      return await fallback();
     }
+  }
+
+  /// Returns the persisted place as a fallback when no fresh fix is available.
+  ///
+  /// If the lookup rules changed since that place was cached (online lookup
+  /// toggled, auto location re-enabled), re-resolves its label from the same
+  /// coordinates so city labelling still reflects the current settings even
+  /// when GPS cannot provide a new fix.
+  Future<LocationData?> _cachedPlaceForGeneration(int generation) async {
+    final cached = await _getCachedLocation();
+    if (cached == null || _warmCacheGeneration == generation) return cached;
+
+    final label = await getCityName(cached.latitude, cached.longitude);
+    if (_lookupGeneration != generation) return cached;
+    _warmCacheGeneration = generation;
+    if (label == null || label.isEmpty) return cached;
+
+    await _box?.put(_keyCachedCityVersion, _offlineCityIndexVersion);
+    if (label == cached.cityName) {
+      _persistedLocation = cached;
+      return cached;
+    }
+
+    await _box?.put(_keyCachedCity, label);
+    final updated = LocationData(
+      latitude: cached.latitude,
+      longitude: cached.longitude,
+      cityName: label,
+      timestamp: cached.timestamp,
+      altitudeMeters: cached.altitudeMeters,
+      timezoneId: cached.timezoneId,
+    );
+    _persistedLocation = updated;
+    return updated;
   }
 
   /// Resolves the current position, preferring the FOSS LocationManager
@@ -628,19 +889,40 @@ class LocationService {
       _ownedHttpClient = null;
     }
     _isInitialized = false;
+    _initFuture = null;
     _nominatimInitialized = false;
   }
 
   /// Reverse geocode coordinates to a city name.
   ///
-  /// Offline-first: the bundled city index is tried first and wins whenever
-  /// it has an answer (its nearest entry, at any distance). OpenStreetMap
-  /// Nominatim is consulted only on an offline miss AND only when the user
-  /// has opted in to online place lookup — with the toggle off (default)
-  /// this never touches the network. Callers keep their previous label
-  /// when both return null.
+  /// Privacy-safe by default: with online place lookup off, only the bundled
+  /// offline city index is consulted (never touches the network). When the
+  /// user opts in to online place lookup, OpenStreetMap Nominatim is tried
+  /// first so the user gets accurate locality labels, and the bundled offline
+  /// city index acts as a fallback if online lookup fails or is unreachable.
+  /// Callers keep their previous label when both return null.
   Future<String?> getCityName(double latitude, double longitude) async {
-    // 1. Offline bundled index (always available, no network).
+    // 1. Online reverse geocode when the user has opted in.
+    if (_onlineLookupEnabled) {
+      try {
+        final city = await _onlineReverseGeocode(latitude, longitude);
+        if (city != null && city.isNotEmpty) {
+          if (kDebugMode) {
+            print('Reverse geocoded: $latitude, $longitude -> $city');
+          }
+          return city;
+        }
+      } catch (e) {
+        if (kDebugMode) {
+          print('Online reverse geocoding unavailable: $e');
+        }
+      }
+    }
+
+    // 2. Offline bundled index (default when offline lookup only, or fallback
+    // when online lookup fails/is unreachable). The index is decoded lazily so
+    // app startup does not wait for it.
+    if (_isInitialized) await loadOfflineCities();
     try {
       final offline = findNearestOfflineCity(latitude, longitude);
       if (offline != null && offline.isNotEmpty) {
@@ -655,21 +937,6 @@ class LocationService {
       }
     }
 
-    // 2. Online, only on an offline miss and only when opted in.
-    if (!_onlineLookupEnabled) return null;
-    try {
-      final city = await _onlineReverseGeocode(latitude, longitude);
-      if (city != null && city.isNotEmpty) {
-        if (kDebugMode) {
-          print('Reverse geocoded: $latitude, $longitude -> $city');
-        }
-        return city;
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        print('Online reverse geocoding unavailable: $e');
-      }
-    }
     return null;
   }
 
@@ -684,9 +951,7 @@ class LocationService {
 
     await _ensureNominatimInit();
     final geocoding = await NominatimGeocoding.to
-        .reverseGeoCoding(
-          Coordinate(latitude: latitude, longitude: longitude),
-        )
+        .reverseGeoCoding(Coordinate(latitude: latitude, longitude: longitude))
         .timeout(const Duration(seconds: 5));
 
     // Prefer the most specific locality the address offers.
@@ -727,6 +992,7 @@ class LocationService {
     // Online lookup is opt-in (off by default): while disabled, search the
     // bundled city index instead and send nothing anywhere.
     if (!_onlineLookupEnabled) {
+      if (_isInitialized) await loadOfflineCities();
       return PlaceSearchSuccess(_searchOfflineCities(trimmed, limit));
     }
 
@@ -754,20 +1020,32 @@ class LocationService {
         if (kDebugMode) {
           print('Place search throttled (HTTP 429)');
         }
-        return const PlaceSearchFailure(PlaceSearchError.rateLimited);
+        return await _offlineSearchOrFailure(
+          trimmed,
+          limit,
+          const PlaceSearchFailure(PlaceSearchError.rateLimited),
+        );
       }
       if (response.statusCode != 200) {
         if (kDebugMode) {
           print('Place search failed with status ${response.statusCode}');
         }
-        return const PlaceSearchFailure(PlaceSearchError.server);
+        return await _offlineSearchOrFailure(
+          trimmed,
+          limit,
+          const PlaceSearchFailure(PlaceSearchError.server),
+        );
       }
 
       // Decode the bytes ourselves: `Response.body` falls back to latin1 when
       // the response omits a charset, which mangles Indic place names.
       final decoded = jsonDecode(utf8.decode(response.bodyBytes));
       if (decoded is! List) {
-        return const PlaceSearchFailure(PlaceSearchError.unknown);
+        return await _offlineSearchOrFailure(
+          trimmed,
+          limit,
+          const PlaceSearchFailure(PlaceSearchError.unknown),
+        );
       }
 
       final results = <PlaceSearchResult>[];
@@ -782,26 +1060,56 @@ class LocationService {
       if (kDebugMode) {
         print('Place search timed out: $e');
       }
-      return const PlaceSearchFailure(PlaceSearchError.offline);
+      return await _offlineSearchOrFailure(
+        trimmed,
+        limit,
+        const PlaceSearchFailure(PlaceSearchError.offline),
+      );
     } on http.ClientException catch (e) {
       // Covers socket failures, DNS errors and connection resets
       // (`package:http` wraps SocketException here).
       if (kDebugMode) {
         print('Place search network error: $e');
       }
-      return const PlaceSearchFailure(PlaceSearchError.offline);
+      return await _offlineSearchOrFailure(
+        trimmed,
+        limit,
+        const PlaceSearchFailure(PlaceSearchError.offline),
+      );
     } catch (e) {
       if (kDebugMode) {
         print('Error searching places: $e');
       }
-      return const PlaceSearchFailure(PlaceSearchError.unknown);
+      return await _offlineSearchOrFailure(
+        trimmed,
+        limit,
+        const PlaceSearchFailure(PlaceSearchError.unknown),
+      );
     }
+  }
+
+  /// Uses the bundled index when an online search fails and it has matches.
+  ///
+  /// The settings copy promises the offline index as a fallback, so a
+  /// transport/server failure must not hide places the app can still find
+  /// locally. An empty offline result keeps the honest failure state.
+  Future<PlaceSearchOutcome> _offlineSearchOrFailure(
+    String query,
+    int limit,
+    PlaceSearchFailure failure,
+  ) async {
+    // Before init there is no offline index to fall back to; keep the honest
+    // failure state (and the existing pre-init search contract).
+    if (!_isInitialized) return failure;
+    await loadOfflineCities();
+    final offline = _searchOfflineCities(query, limit);
+    return offline.isEmpty ? failure : PlaceSearchSuccess(offline);
   }
 
   /// Forward search over the bundled city index (the no-network path).
   ///
-  /// Prefix matches rank above substring matches, then population breaks
-  /// ties — the same larger-city-first preference as
+  /// Exact and prefix matches rank above substring matches, then the place's
+  /// importance tier breaks ties — the same larger-city-first preference as
   /// [findNearestOfflineCity]. Display names mirror Nominatim's
   /// "City, Admin, India" shape so the picker renders both paths alike.
   List<PlaceSearchResult> _searchOfflineCities(String query, int limit) {
@@ -809,32 +1117,44 @@ class LocationService {
     final q = query.toLowerCase();
     final scored = <(int, _OfflineCity)>[];
     for (final city in _offlineCities) {
-      final name = city.city.toLowerCase();
-      final admin = city.admin.toLowerCase();
-      final rank = name.startsWith(q)
+      final match = city.cityLower == q
           ? 0
-          : name.contains(q)
+          : city.cityLower.startsWith(q)
           ? 1
-          : admin.contains(q)
+          : city.cityLower.contains(q)
           ? 2
+          : city.adminLower.contains(q)
+          ? 3
           : -1;
-      if (rank >= 0) scored.add((rank, city));
+      if (match >= 0) scored.add((match, city));
     }
     scored.sort((a, b) {
-      final byRank = a.$1.compareTo(b.$1);
+      final byMatch = a.$1.compareTo(b.$1);
+      if (byMatch != 0) return byMatch;
+      final byRank = b.$2.rank.compareTo(a.$2.rank);
       if (byRank != 0) return byRank;
-      return b.$2.population.compareTo(a.$2.population);
+      final byLength = a.$2.cityLower.length.compareTo(b.$2.cityLower.length);
+      if (byLength != 0) return byLength;
+      return a.$2.cityLower.compareTo(b.$2.cityLower);
     });
     return [
       for (final (_, city) in scored.take(limit))
         PlaceSearchResult(
           latitude: city.latitude,
           longitude: city.longitude,
-          displayName: city.admin.isEmpty || city.admin == city.city
-              ? '${city.city}, India'
-              : '${city.city}, ${city.admin}, India',
+          displayName: _formatOfflineDisplayName(city),
         ),
     ];
+  }
+
+  static String _formatOfflineDisplayName(_OfflineCity city) {
+    final countryLabel = countryNameForCode(city.country) ?? city.country;
+    if (city.admin.isEmpty || city.admin == city.city) {
+      return countryLabel.isEmpty ? city.city : '${city.city}, $countryLabel';
+    }
+    return countryLabel.isEmpty
+        ? '${city.city}, ${city.admin}'
+        : '${city.city}, ${city.admin}, $countryLabel';
   }
 
   /// Waits out the remainder of Nominatim's 1-request-per-second window.
@@ -855,32 +1175,19 @@ class LocationService {
     await Future<void>.delayed(remaining);
   }
 
-  /// Load bundled city index for offline reverse geocoding.
+  /// Load bundled global city index for offline reverse geocoding.
   /// Best-effort: failures leave [_offlineCities] empty (callers fall back
   /// to cached/default labels).
   Future<void> _loadOfflineCities() async {
     try {
-      final raw = await rootBundle.loadString('assets/data/in_city.json');
-      // Decode off the main thread: like the festival catalog, parsing the
-      // whole index inline drops frames during startup (this runs inside
-      // LocationService.init, which blocks the home screen).
-      final List<dynamic> decoded =
-          await compute(jsonDecode, raw) as List<dynamic>;
-      final cities = <_OfflineCity>[];
-      for (final entry in decoded) {
-        try {
-          if (entry is Map<String, dynamic>) {
-            final city = _OfflineCity.fromJson(entry);
-            if (city.city.isNotEmpty) {
-              cities.add(city);
-            }
-          }
-        } catch (_) {
-          // Skip malformed entries.
-          continue;
-        }
-      }
-      _offlineCities = cities;
+      final data = await rootBundle.load('assets/data/cities.json.gz');
+      final bytes = data.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
+      // Decompress + decode off the main thread: parsing the global index
+      // inline would drop frames during startup (runs inside LocationService.init).
+      _offlineCities = await compute(_decodeOfflineCities, bytes);
       if (kDebugMode) {
         print('Loaded ${_offlineCities.length} offline cities');
       }
@@ -892,25 +1199,68 @@ class LocationService {
     }
   }
 
-  /// Find nearest bundled city name using haversine distance.
-  /// Returns null when the offline index is empty. Synchronous and cheap
-  /// (linear scan over a few hundred entries). Ties prefer larger cities.
-  String? findNearestOfflineCity(double latitude, double longitude) {
+  static const double _maxOfflineCityDistanceKm = 100.0;
+
+  /// Finds the most useful bundled place name for a coordinate.
+  ///
+  /// Strict nearest-distance selection labels a user with whatever hamlet or
+  /// neighbourhood happens to be closest (Noida -> Jaitpur, Tokyo -> Eifuku).
+  /// Instead, collect every place within [maxDistanceKm], then prefer the most
+  /// important one that is still close to the nearest hit:
+  /// - national capitals may be up to 10 km farther than the nearest place;
+  /// - first-order seats / major cities up to 8 km;
+  /// - everything else up to 4 km.
+  ///
+  /// Returns null when the offline index is empty or nothing lies within
+  /// [maxDistanceKm].
+  String? findNearestOfflineCity(
+    double latitude,
+    double longitude, {
+    double maxDistanceKm = _maxOfflineCityDistanceKm,
+  }) {
     if (_offlineCities.isEmpty) return null;
-    _OfflineCity? best;
-    var bestDist = double.infinity;
+    // Bounding-box pre-filter skips >99% of the global index before trig math.
+    final maxLatDelta = maxDistanceKm / 111.0;
+    final cosLat = cos(_toRadians(latitude)).abs();
+    final maxLngDelta = cosLat > 0.01
+        ? maxDistanceKm / (111.0 * cosLat)
+        : 180.0;
+
+    final candidates = <(_OfflineCity, double)>[];
+    var nearestDist = double.infinity;
     for (final city in _offlineCities) {
+      if ((city.latitude - latitude).abs() > maxLatDelta) continue;
+      var dLng = (city.longitude - longitude).abs();
+      if (dLng > 180.0) dLng = 360.0 - dLng;
+      if (dLng > maxLngDelta) continue;
+
       final d = _haversineKm(
         latitude,
         longitude,
         city.latitude,
         city.longitude,
       );
-      if (d < bestDist - 1e-9 ||
-          ((d - bestDist).abs() <= 1e-9 &&
-              city.population > (best?.population ?? 0))) {
-        bestDist = d;
+      if (d > maxDistanceKm) continue;
+      if (d < nearestDist) nearestDist = d;
+      candidates.add((city, d));
+    }
+    if (candidates.isEmpty) return null;
+
+    _OfflineCity? best;
+    var bestDist = double.infinity;
+    var bestRank = -1;
+    for (final (city, d) in candidates) {
+      final extraKm = city.rank >= 5
+          ? 10.0
+          : city.rank >= 4
+          ? 8.0
+          : 4.0;
+      if (d > nearestDist + extraKm + 1e-9) continue;
+      if (city.rank > bestRank ||
+          (city.rank == bestRank && d < bestDist - 1e-9)) {
         best = city;
+        bestDist = d;
+        bestRank = city.rank;
       }
     }
     return best?.city;
@@ -978,6 +1328,7 @@ class LocationService {
     await _box?.put(_keyCachedAtMs, DateTime.now().millisecondsSinceEpoch);
     if (cityName != null) {
       await _box?.put(_keyCachedCity, cityName);
+      await _box?.put(_keyCachedCityVersion, _offlineCityIndexVersion);
     }
     if (altitudeMeters == null) {
       await _box?.delete(_keyCachedAltitude);
@@ -996,9 +1347,24 @@ class LocationService {
   /// Clear cached location data
   Future<void> clearCache() async {
     _ensureInitialized();
+    // Invalidate in-flight fetches and the warm/memory snapshots before the
+    // box writes, so a late response cannot repopulate the cleared cache.
+    _lookupGeneration++;
+    _memoryCachedLocation = null;
+    _persistedLocation = null;
+    _lastFetchTime = null;
+    _memoryCacheGeneration = -1;
+    _pendingLocationRequest = null;
+    _pendingGeneration = -1;
+    _lastForcedFix = null;
+    _lastForcedFixAt = null;
+    _pendingHomeLabelRequest = null;
+    _pendingHomeLabelGeneration = -1;
+    _homeLabelGeneration = -1;
     await _box?.delete(_keyCachedLat);
     await _box?.delete(_keyCachedLng);
     await _box?.delete(_keyCachedCity);
+    await _box?.delete(_keyCachedCityVersion);
     await _box?.delete(_keyCachedAtMs);
     await _box?.delete(_keyCachedAltitude);
     await _box?.delete(_keyCachedTimezone);
@@ -1051,6 +1417,10 @@ class LocationService {
       throw ArgumentError.value(lng, 'lng', 'Longitude must be in [-180, 180]');
     }
 
+    // Cancel any older home-label resolution before replacing the saved place;
+    // otherwise it could finish later and overwrite the new address.
+    _invalidatePlaceCache();
+
     final explicitZone = canonicalTimezoneId(timezoneId ?? '');
     final PlaceTimezone timezone = explicitZone.isNotEmpty
         ? (id: explicitZone, source: TimezoneSource.user)
@@ -1059,6 +1429,7 @@ class LocationService {
     await _box?.put(_keyHomeLat, lat);
     await _box?.put(_keyHomeLng, lng);
     await _box?.put(_keyHomeAddress, address);
+    await _box?.put(_keyHomeAddressVersion, _offlineCityIndexVersion);
     if (altitudeMeters == null) {
       await _box?.delete(_keyHomeAltitude);
     } else {
@@ -1073,6 +1444,8 @@ class LocationService {
     // otherwise keep winning in `currentLocationProvider`, so the selected
     // city - and the clock it implies - would never take effect.
     await _box?.put(_keyLocationEnabled, false);
+    // The picker resolved [address] under the current lookup rules.
+    _homeLabelGeneration = _lookupGeneration;
   }
 
   /// Persists a zone and its provenance; deletes both when there is no zone.
@@ -1129,6 +1502,68 @@ class LocationService {
       );
     }
     return null;
+  }
+
+  /// Home place with its label re-resolved under the current lookup rules.
+  ///
+  /// The saved `home_address` is a snapshot from when the user picked the
+  /// place. After an online-lookup toggle, an auto-location toggle, or a
+  /// bundled-index update it can be stale (e.g. an old "Bangalore" label), so
+  /// this re-runs [getCityName] from the saved coordinates once per lookup
+  /// generation and persists the result. Concurrent callers share one request.
+  Future<LocationData?> getResolvedHomeLocation() async {
+    _ensureInitialized();
+    final generation = _lookupGeneration;
+    final current = getHomeLocation();
+    if (current == null) return null;
+
+    final versionCurrent =
+        _box?.get(_keyHomeAddressVersion) == _offlineCityIndexVersion;
+    if (versionCurrent && _homeLabelGeneration == generation) return current;
+
+    final pending = _pendingHomeLabelRequest;
+    if (pending != null && _pendingHomeLabelGeneration == generation) {
+      return pending;
+    }
+
+    final request = _resolveHomeLocationLabel(current, generation);
+    _pendingHomeLabelRequest = request;
+    _pendingHomeLabelGeneration = generation;
+    try {
+      return await request;
+    } finally {
+      if (identical(_pendingHomeLabelRequest, request)) {
+        _pendingHomeLabelRequest = null;
+        _pendingHomeLabelGeneration = -1;
+      }
+    }
+  }
+
+  Future<LocationData?> _resolveHomeLocationLabel(
+    LocationData home,
+    int generation,
+  ) async {
+    final label = await getCityName(home.latitude, home.longitude);
+    // A toggle or a new home pick while the lookup was in flight wins.
+    if (_lookupGeneration != generation) return getHomeLocation();
+
+    if (label != null && label.isNotEmpty) {
+      await _box?.put(_keyHomeAddress, label);
+      // A new home pick may have landed while the write was awaiting. Put the
+      // current address back instead of leaving the old label in the box.
+      if (_lookupGeneration != generation) {
+        final current = getHomeLocation();
+        final currentLabel = current?.cityName;
+        if (currentLabel != null && currentLabel.isNotEmpty) {
+          await _box?.put(_keyHomeAddress, currentLabel);
+        }
+        return current;
+      }
+    }
+    if (_lookupGeneration != generation) return getHomeLocation();
+    await _box?.put(_keyHomeAddressVersion, _offlineCityIndexVersion);
+    _homeLabelGeneration = generation;
+    return getHomeLocation() ?? home;
   }
 
   /// Phase 0 migration for settings boxes written before altitude/timezone.

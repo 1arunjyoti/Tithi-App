@@ -993,7 +993,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlinePlaceLookupSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Off by default. When on, place names, search and map tiles use OpenStreetMap; the bundled offline city index is always tried first.'**
+  /// **'Off by default. When on, place names, search and map tiles use OpenStreetMap, with the offline city index as fallback.'**
   String get onlinePlaceLookupSubtitle;
 
   /// No description provided for @mapTilesOfflineHint.

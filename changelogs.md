@@ -17,6 +17,51 @@ Format:
 - <key behaviour or constraint>
 - <where it lives: files / services / providers>
 ```
+## 2026-12-21 - 0.9.35+61
+
+### Landscape phones keep the compact layout
+
+Rotating a phone sideways no longer squeezes the tablet sidebar into the short viewport: the window stays on the compact shell (drawer + floating nav capsule) with the home column capped at the 800dp reading width instead of stretching full-bleed.
+- Tablet/desktop layouts now require both width >= 900/1200dp and shortest side >= 600dp (`ResponsiveLayout.tabletMinShortestSide`); width alone misclassified a 915x412dp phone as a tablet. True tablets are unaffected in either orientation. `screenTypeForSize`/`isLandscapePhoneSize` are the pure, testable core; `maxContentWidth` returns the 800dp cap for landscape phones (all other mobile windows stay unbounded).
+- The cap wraps only the home scroll column (`_LandscapePhoneContentCap` in `home_screen.dart`, both calendar and schedule modes); the ambient gradient behind it stays edge-to-edge, and the sidebar branch keeps its own 800dp `ConstrainedBox`.
+- Paths: `lib/widgets/responsive_layout.dart`, `lib/screens/home_screen.dart`; regression: `test/responsive_layout_test.dart`, landscape case in `test/home_shell_navigation_test.dart`.
+
+### Home pull-to-refresh for location
+
+Pulling down from the top of the home screen asks for a fresh device fix and recomputes the panchang when the place moved.
+- `LocationService.refreshCurrentLocation()` supersedes any in-flight background fetch, skips the 10 s memory cache, the 15 min warm-cache window and the OS last-known position, and fails fast (5 s + 5 s) so the pull indicator does not hang; it returns null instead of the old persisted place when no fix arrives.
+- A second pull within 15 s reuses the just-obtained forced fix (or joins the refresh still in flight), so a quick double pull does not pay for another cold GPS acquisition; any lookup-setting change clears that reuse window.
+- `refreshLocationFromDevice(ref)` publishes the new place through `refreshPlaceContext` (panchang pipeline, clock, notifications); a fix inside the same ~1.1 km grid cell keeps the current computation. Auto Location off leaves the manual home place; failures leave the shown place too, both silently so the refresh indicator simply completes.
+- `_HomeBody` wraps both home modes in a `RefreshIndicator` (replacing the commented-out refresh button), reusing `refreshLocation` as its accessibility label. `TithiRefreshIndicator` keeps the pull/arm mechanics via `RefreshIndicator.noSpinner` but replaces the round spinner with a slim sunrise-accent line in its own collapsible slot below the app bar, so the paksha card (flush under the bar) is pushed down while visible and never painted over: it fills with pull progress, then runs an indeterminate sweep while the refresh is in flight (a steady full-width line under Reduce Motion). `RefreshPullScrollPhysics` damps top-edge pulls to 45%, so the user must drag roughly 56% of the viewport before refresh arms; casual top swipes stay inert.
+- Paths: `lib/services/location_service.dart`, `lib/providers/location_provider.dart`, `lib/screens/home_screen.dart`, `lib/widgets/tithi_refresh_indicator.dart`, `lib/core/gestures/refresh_pull_physics.dart`, `lib/features/schedule/widgets/schedule_view_widget.dart`, `lib/l10n/app_{en,hi,bn,sa}.arb`; regression: `test/location_fallback_test.dart`, `test/location_pull_refresh_test.dart`, `test/refresh_pull_physics_test.dart`, `test/tithi_refresh_indicator_test.dart`.
+
+### Festival countdown widget migrated to the current app design
+
+The Android countdown widget now renders the same compact rows as the in-app countdown card instead of the old 52dp day-badge layout.
+- Rows are name + primary-calendar date line on the left and a tinted accent day-count pill on the right, with a hairline divider between flush rows; the header title and empty copy are localized by the app at sync time.
+- The payload is now one object (`title`, `emptyLabel`, `lang`, `timeZone`, `items`) under `festival_widget_data`; the native side still accepts the legacy bare array. `date` is a locale-independent ISO string (a device calendar can no longer leak a Buddhist/other year into `LocalDate.parse`).
+- Day counts recompute against the place clock's IANA zone (`timeZone`), not the device date, and post-midnight labels use the app language (`lang`) instead of the device language. The pill's digits follow the app's numbering system (Devanagari/Bengali/Latin).
+- Paths: `lib/features/home_widget/domain/countdown_widget_payload.dart`, `lib/services/home_widget.dart`, `lib/providers/home_widget_provider.dart`, `android/.../widget/{WidgetCountdownData,FestivalCountdownWidgetProvider,FestivalCountdownWidgetService}.kt`, `android/app/src/main/res/layout/widget_festival_{countdown,item}.xml`, `android/app/src/main/res/drawable/widget_pill_background*.xml`, `android/app/src/main/res/drawable/ic_widget_calendar.xml`, `android/app/src/main/res/values{,-night}/widget_colors.xml`.
+- Regression: `test/countdown_widget_payload_test.dart` pins the object shape, ISO date, primary-calendar label override, localized names/status labels and the 20-item cap.
+
+### Hero and timing widgets follow the place clock
+
+The hero and the three timing widgets now use the app's place-clock day and compare window anchors as instants, so a manually picked place in another zone no longer shows yesterday's panchang as stale or today's timings as missing.
+- `hero_widget_data` and `timings_widget_data` carry `timeZone` (the place clock's IANA zone, empty = device). `HeroPayload.isStale` and `TimingsPayload.today()` resolve "today" in that zone instead of `LocalDate.now()`.
+- Timing anchors are parsed as `Instant` (accepting the `TZDateTime` offset `+05:30`, a UTC `Z` string, or a legacy plain local ISO string). The "now" badge and the next-boundary alarm compare `Instant.now()` to those anchors, so the marker actually appears; the old `LocalDateTime.parse` rejected the offset and left every anchor null.
+- Paths: `lib/features/home_widget/domain/panchang_widget_payload.dart`, `lib/providers/home_widget_provider.dart`, `android/.../widget/{PanchangWidgetData,TimingWidgetService,WidgetSupport}.kt`.
+- Regression: `test/panchang_widget_payload_test.dart` pins the `timeZone` field on both payloads.
+
+### Global offline city index & online place lookup precedence
+
+Rebuilt the bundled city index from the current GeoNames dump and made opted-in online reverse geocoding take precedence over the offline index.
+- When `onlinePlaceLookupEnabled` is `true`, `LocationService.getCityName` tries OpenStreetMap Nominatim first and falls back to `findNearestOfflineCity` (100 km radius) if offline or unreachable; when `false` (default), it stays strictly offline.
+- Toggling `setOnlinePlaceLookupEnabled` or `setLocationEnabled` bumps a lookup generation that invalidates the memory/warm cache and any in-flight fetch, so a stale offline label cannot overwrite the new setting. Home Location labels are re-resolved from their saved coordinates under the new rules.
+- Replaced `assets/data/in_city.json` with `assets/data/cities.json.gz` (GeoNames `cities500` + `admin1CodesASCII`, CC-BY-4.0; no population values shipped, compact `rank` instead), decoded off the main thread via `_decodeOfflineCities`. `scripts/build_cities_index.mjs` reproduces it.
+- Offline search falls back to the bundled index when Nominatim fails and the index has matches; display names use full country names.
+- Startup waits only for `LocationService.initFast` (Hive + saved place); the city index is decoded lazily by `loadOfflineCities` on the first reverse geocode/search, so the splash no longer blocks on the 226k-entry asset.
+- Paths: `lib/services/location_service.dart`, `lib/providers/location_provider.dart`, `lib/main.dart`, `lib/features/settings/widgets/location_settings.dart`, `assets/data/cities.json.gz`, `lib/l10n/app_{en,hi,bn,sa}.arb`.
+
 ## 2026-12-16 - 0.9.31+60
 
 ### Standard *10 ABI-split version codes

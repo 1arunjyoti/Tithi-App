@@ -42,6 +42,7 @@ Map<String, dynamic> buildHeroWidgetPayload({
   required String refreshLabel,
   required String Function(DateTime time) formatTime,
   String location = '',
+  String? timeZoneId,
 }) {
   // The hero renders the inline icon (a WidgetSpan with padding) between
   // `text` and `highlight`; the widget has no such spacer, so add one space
@@ -84,6 +85,10 @@ Map<String, dynamic> buildHeroWidgetPayload({
               '${l10n.sunset} ${formatTime(panchang.sunset!)}',
     'lang': lang,
     'refreshLabel': refreshLabel,
+    // Place clock's IANA zone (empty = device). The native side uses it to
+    // decide whether the stored day is still "today" for a manually picked
+    // place in another zone.
+    'timeZone': timeZoneId ?? '',
   };
 }
 
@@ -99,6 +104,7 @@ Map<String, dynamic> buildTimingsWidgetPayload({
   required AppLocalizations l10n,
   required String lang,
   required String refreshLabel,
+  String? timeZoneId,
 }) {
   String time(DateTime value) =>
       formatLocalizedDate(value, 'jm', l10n.localeName);
@@ -189,6 +195,9 @@ Map<String, dynamic> buildTimingsWidgetPayload({
     'auspiciousTitle': l10n.auspiciousTimings,
     'inauspiciousTitle': l10n.inauspiciousTimings,
     'combinedTitle': l10n.widgetCombinedLabel,
+    // Place clock's IANA zone (empty = device). The native side uses it to
+    // pick today's day and to compare the stored instants against "now".
+    'timeZone': timeZoneId ?? '',
     'days': dayPayloads,
   };
 }

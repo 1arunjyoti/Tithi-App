@@ -165,9 +165,7 @@ class OnlinePlaceLookupSetting extends ConsumerWidget {
     return SettingsSwitchTile(
       icon: Icons.language_rounded,
       title: l10n?.onlinePlaceLookup ?? 'Online place lookup',
-      subtitle:
-          l10n?.onlinePlaceLookupSubtitle ??
-          'Off by default. When on, place names, search and map tiles use OpenStreetMap; the bundled offline city index is always tried first.',
+      subtitle: l10n?.onlinePlaceLookupSubtitle ?? 'Off by default. When on, place names, search and map tiles use OpenStreetMap, with the offline city index as fallback.',
       value: enabled ?? false,
       isLoading: enabledAsync.isLoading,
       onChanged: enabled == null
@@ -177,6 +175,7 @@ class OnlinePlaceLookupSetting extends ConsumerWidget {
                   .read(locationServiceProvider)
                   .setOnlinePlaceLookupEnabled(val);
               ref.invalidate(onlinePlaceLookupEnabledProvider);
+              refreshPlaceContext(ref);
             },
     );
   }

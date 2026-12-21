@@ -82,7 +82,7 @@ void main() {
         'Swiss Ephemeris',
         'SIL Open Font License',
         'india_boundary.geojson',
-        'in_city.json',
+        'cities.json.gz',
         'shlokas.json',
         'festival',
         'AGPL',

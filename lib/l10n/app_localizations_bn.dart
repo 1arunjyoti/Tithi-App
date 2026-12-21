@@ -495,7 +495,7 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get onlinePlaceLookupSubtitle =>
-      'ডিফল্টভাবে বন্ধ। চালু করলে, স্থানের নাম, অনুসন্ধান এবং মানচিত্র টাইল OpenStreetMap ব্যবহার করে; অন্তর্নির্মিত অফলাইন শহর সূচি সর্বদা প্রথমে চেষ্টা করা হয়।';
+      'ডিফল্টভাবে বন্ধ। চালু করলে, স্থানের নাম, অনুসন্ধান এবং মানচিত্র টাইল OpenStreetMap ব্যবহার করে, এবং অফলাইন শহর সূচি ব্যাকআপ হিসেবে থাকে।';
 
   @override
   String get mapTilesOfflineHint =>

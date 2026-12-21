@@ -495,7 +495,7 @@ class AppLocalizationsSa extends AppLocalizations {
 
   @override
   String get onlinePlaceLookupSubtitle =>
-      'पूर्वनिर्धारितरूपेण निष्क्रियम्। सक्रिये सति, स्थाननामानि, अन्वेषणं, मानचित्रटाइलानि च OpenStreetMap उपयुञ्जते; अन्तर्निहिता जालरहितनगरसूची सर्वदा प्रथमं प्रयत्न्यते।';
+      'पूर्वनिर्धारितरूपेण निष्क्रियम्। सक्रिये सति, स्थाननामानि, अन्वेषणं, मानचित्रटाइलानि च OpenStreetMap उपयुञ्जते, जालरहितनगरसूची च विकल्परूपेण तिष्ठति।';
 
   @override
   String get mapTilesOfflineHint =>

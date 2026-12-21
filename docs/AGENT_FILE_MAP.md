@@ -324,7 +324,7 @@ lib/
 |---|---|
 | `assets/ephe/` | Swiss Ephemeris data copied at startup. |
 | `assets/data/shlokas.json` | Daily wisdom corpus. |
-| `assets/data/in_city.json` | Indian city seed list. |
+| `assets/data/cities.json.gz` | Global offline city index (GeoNames-derived). |
 | `assets/fonts/`, `assets/images/`, `assets/icons/`, `assets/map_data/`, `assets/licenses/` | Bundled resources. |
 | `tool/surya_siddhanta_probe.dart` | `check`/`fit` calibration CLI. |
 | `tool/reference/` | Reference CSVs. |

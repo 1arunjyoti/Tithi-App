@@ -98,8 +98,11 @@ void main() {
 
   /// Pumps the real [HomeShell] on a phone-sized surface with every
   /// native-backed provider stubbed, the way the app runs on first launch.
-  Future<void> pumpShell(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(420, 1400);
+  Future<void> pumpShell(
+    WidgetTester tester, {
+    Size size = const Size(420, 1400),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -220,6 +223,23 @@ void main() {
       expect(home.onSelectTab, isNotNull);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'a landscape phone stays compact: floating bar, capped column',
+      (tester) async {
+        // Arrange: 915x412dp is phone-wide but phone-short. Width-only
+        // breakpoints took the wide branch here (permanent sidebar, no
+        // floating bar); the compact shell must win instead.
+        await pumpShell(tester, size: const Size(915, 412));
+
+        // Assert: compact shell chrome, and the home column capped at the
+        // 800dp reading width and centered instead of full-bleed.
+        expect(find.byType(FloatingNavBar), findsOneWidget);
+        final scrollRect = tester.getRect(find.byType(CustomScrollView).first);
+        expect(scrollRect.width, lessThanOrEqualTo(800));
+        expect(scrollRect.left, greaterThan(0));
+      },
+    );
 
     testWidgets('the Today list sits flush under the bar, no blank strip', (
       tester,

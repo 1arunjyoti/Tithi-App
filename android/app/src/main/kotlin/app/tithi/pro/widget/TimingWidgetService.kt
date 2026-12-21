@@ -41,8 +41,8 @@ class TimingWidgetService : RemoteViewsService() {
 
         private var entries: List<Entry> = emptyList()
         private var forceDark: Boolean? = null
-        private var currentStart: java.time.LocalDateTime? = null
-        private var currentEnd: java.time.LocalDateTime? = null
+        private var currentStart: java.time.Instant? = null
+        private var currentEnd: java.time.Instant? = null
 
         override fun onCreate() = load()
 
