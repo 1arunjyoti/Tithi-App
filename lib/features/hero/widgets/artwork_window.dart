@@ -310,11 +310,10 @@ class _ArtworkCounter extends StatelessWidget {
   }
 }
 
-/// Asset/network image with a static placeholder while a remote copy loads
-/// and a quiet failure state — the same graceful degradation as the
-/// thumbnail. Deliberately no spinner: an indeterminate progress indicator
-/// animates until the frame arrives, which never happens for an asset inside
-/// a widget test.
+/// Bundled-asset image with a quiet failure state — the same graceful
+/// degradation as the thumbnail. Deliberately no spinner: an indeterminate
+/// progress indicator animates until the frame arrives, which never happens
+/// for an asset inside a widget test.
 class _ArtworkImage extends StatelessWidget {
   const _ArtworkImage({required this.source, required this.label});
 
@@ -323,36 +322,11 @@ class _ArtworkImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (source.startsWith('http')) {
-      return Image.network(
-        source,
-        fit: BoxFit.contain,
-        semanticLabel: label,
-        loadingBuilder: (context, child, progress) =>
-            progress == null ? child : const _ArtworkPlaceholder(),
-        errorBuilder: (context, _, _) => const _ArtworkUnavailable(),
-      );
-    }
     return Image.asset(
       source,
       fit: BoxFit.contain,
       semanticLabel: label,
       errorBuilder: (context, _, _) => const _ArtworkUnavailable(),
-    );
-  }
-}
-
-class _ArtworkPlaceholder extends StatelessWidget {
-  const _ArtworkPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: Icon(
-        Icons.image_outlined,
-        color: Colors.white24,
-        size: AppIconSize.empty,
-      ),
     );
   }
 }

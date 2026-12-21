@@ -36,23 +36,13 @@ class HeroArtworkCard extends StatelessWidget {
           : Colors.white.withValues(alpha: 0.12),
     );
     final source = artwork.source;
-    final Widget image = source.startsWith('http')
-        ? Image.network(
-            source,
-            cacheWidth: cacheWidth,
-            fit: BoxFit.cover,
-            excludeFromSemantics: true,
-            loadingBuilder: (context, child, progress) =>
-                progress == null ? child : placeholder,
-            errorBuilder: (context, _, _) => placeholder,
-          )
-        : Image.asset(
-            source,
-            cacheWidth: cacheWidth,
-            fit: BoxFit.cover,
-            excludeFromSemantics: true,
-            errorBuilder: (context, _, _) => placeholder,
-          );
+    final Widget image = Image.asset(
+      source,
+      cacheWidth: cacheWidth,
+      fit: BoxFit.cover,
+      excludeFromSemantics: true,
+      errorBuilder: (context, _, _) => placeholder,
+    );
 
     return ClipRRect(
       borderRadius: radius,

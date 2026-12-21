@@ -19,9 +19,9 @@ IconData festivalRowIcon(Festival festival) {
 ///
 /// Shared by the festival rows (home card, all-festivals list, tithi sheet)
 /// and the search results, so every surface uses the same picture and the
-/// same cache entry. Asset paths and network URLs are both accepted (same
-/// contract as the hero artwork); a missing/broken asset falls back to the
-/// glyph instead of rendering an error box.
+/// same cache entry. Only bundled asset paths are accepted (the festival
+/// bundle ships no remote artwork); a missing/broken asset falls back to
+/// the glyph instead of rendering an error box.
 class FestivalThumbnail extends StatelessWidget {
   const FestivalThumbnail({
     super.key,
@@ -39,7 +39,7 @@ class FestivalThumbnail extends StatelessWidget {
   /// Logical side of the square slot.
   final double size;
 
-  /// Fill behind the glyph (and behind a network image while it loads).
+  /// Fill behind the glyph.
   final Color backgroundColor;
 
   /// Glyph tint used when the festival has no artwork.
@@ -74,23 +74,13 @@ class FestivalThumbnail extends StatelessWidget {
     // decode across every row and screen.
     final pixelRatio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
     final cacheWidth = (size * pixelRatio).round();
-    final Widget image = source.startsWith('http')
-        ? Image.network(
-            source,
-            cacheWidth: cacheWidth,
-            fit: BoxFit.cover,
-            excludeFromSemantics: true,
-            loadingBuilder: (context, child, progress) =>
-                progress == null ? child : glyph,
-            errorBuilder: (context, _, _) => glyph,
-          )
-        : Image.asset(
-            source,
-            cacheWidth: cacheWidth,
-            fit: BoxFit.cover,
-            excludeFromSemantics: true,
-            errorBuilder: (context, _, _) => glyph,
-          );
+    final Widget image = Image.asset(
+      source,
+      cacheWidth: cacheWidth,
+      fit: BoxFit.cover,
+      excludeFromSemantics: true,
+      errorBuilder: (context, _, _) => glyph,
+    );
 
     return SizedBox(
       width: size,
