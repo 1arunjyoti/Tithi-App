@@ -28,7 +28,7 @@ an oversight.
 
 ## GeoNames city index — CC-BY-4.0
 
-- `assets/data/cities.json.gz` — global city index
+- `assets/data/cities.json` — global city index
   (city, admin/state, country, lat/lng, and a compact importance `rank`)
   used as the offline reverse-geocoding and place-search index. Generated
   by `scripts/build_cities_index.mjs` from the GeoNames dump

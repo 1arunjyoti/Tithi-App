@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -172,9 +171,10 @@ class _OfflineCity {
   }
 }
 
-/// Top-level isolate decoder for `assets/data/cities.json.gz`.
-List<_OfflineCity> _decodeOfflineCities(Uint8List gzippedBytes) {
-  final jsonBytes = gzip.decode(gzippedBytes);
+/// Top-level isolate decoder for `assets/data/cities.json`.
+///
+/// Plain JSON, not gzip: F-Droid's source scanner rejects compressed assets.
+List<_OfflineCity> _decodeOfflineCities(Uint8List jsonBytes) {
   final decoded = jsonDecode(utf8.decode(jsonBytes)) as List<dynamic>;
   final cities = <_OfflineCity>[];
   for (final entry in decoded) {
@@ -340,7 +340,7 @@ class LocationService {
 
   /// Fast bootstrap: Hive, settings, cached place and timezone metadata.
   ///
-  /// Deliberately does **not** decode `assets/data/cities.json.gz`: that is a
+  /// Deliberately does **not** decode `assets/data/cities.json`: that is a
   /// multi-megabyte isolate decode and used to hold the splash screen open on
   /// every launch. [getCityName] and [searchPlaces] call
   /// [loadOfflineCities] when they actually need the index.
@@ -1180,13 +1180,13 @@ class LocationService {
   /// to cached/default labels).
   Future<void> _loadOfflineCities() async {
     try {
-      final data = await rootBundle.load('assets/data/cities.json.gz');
+      final data = await rootBundle.load('assets/data/cities.json');
       final bytes = data.buffer.asUint8List(
         data.offsetInBytes,
         data.lengthInBytes,
       );
-      // Decompress + decode off the main thread: parsing the global index
-      // inline would drop frames during startup (runs inside LocationService.init).
+      // Parse off the main thread: parsing the global index inline would drop
+      // frames during startup (runs inside LocationService.init).
       _offlineCities = await compute(_decodeOfflineCities, bytes);
       if (kDebugMode) {
         print('Loaded ${_offlineCities.length} offline cities');

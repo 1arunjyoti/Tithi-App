@@ -1,0 +1,1 @@
+0.9.35: Pull down on Home to refresh location and recompute the panchang; landscape phones keep the compact layout; refreshed festival countdown widget; hero and timing widgets follow the place clock; global offline city index; exact-alarm permissions removed.

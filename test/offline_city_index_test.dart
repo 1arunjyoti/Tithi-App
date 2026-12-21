@@ -3,7 +3,6 @@
 // relies on (global coverage, no population payload, official Indian names).
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,12 +13,12 @@ void main() {
   late List<Map<String, dynamic>> cities;
 
   setUpAll(() async {
-    final data = await rootBundle.load('assets/data/cities.json.gz');
+    final data = await rootBundle.load('assets/data/cities.json');
     final bytes = data.buffer.asUint8List(
       data.offsetInBytes,
       data.lengthInBytes,
     );
-    final decoded = jsonDecode(utf8.decode(gzip.decode(bytes))) as List;
+    final decoded = jsonDecode(utf8.decode(bytes)) as List;
     cities = decoded.cast<Map<String, dynamic>>();
   });
 

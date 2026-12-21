@@ -67,6 +67,7 @@ void main() {
       for (final code in [
         '2055', '4055', '2056', '4056', '2057', '4057', '2058', '4058',
         '2059', '4059', '602', '603',
+        '612', '613', '622', '623',
       ]) {
         final file = File('$_base/changelogs/$code.txt');
         expect(file.existsSync(), isTrue, reason: code);
@@ -82,7 +83,7 @@ void main() {
         'Swiss Ephemeris',
         'SIL Open Font License',
         'india_boundary.geojson',
-        'cities.json.gz',
+        'cities.json',
         'shlokas.json',
         'festival',
         'AGPL',

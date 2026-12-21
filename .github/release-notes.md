@@ -1,7 +1,6 @@
-# Tithi 0.9.35+61
+# Tithi 0.9.36+62
 
-- Home pull-to-refresh now fetches a fresh device location and recomputes the panchang when the place has moved, with a damped sunrise-accent pull indicator
-- Landscape phones keep the compact layout (tablet layouts require a shortest side of at least 600dp), with home content capped at the 800dp reading width
-- Android festival countdown widget migrated to the current app design: compact rows with a tinted day-count pill, localized header/empty copy, ISO dates, and day counts in the place clock's time zone and numbering system
-- Hero and timing home-screen widgets now follow the place clock instead of the device date, and timing anchors compare as instants so the "now" marker appears correctly
-- Global offline city index rebuilt from the current GeoNames dump (`cities.json.gz`, CC-BY-4.0, decoded lazily off the main thread); opted-in online place lookup now takes precedence with the offline index as fallback
+- Fixes the F-Droid build: the bundled global city index is now plain `assets/data/cities.json` instead of gzip, which F-Droid's source scanner rejected; it is still decoded off the main thread
+- Includes 0.9.35+61: home pull-to-refresh fetches a fresh device fix, landscape phones keep the compact layout, the festival countdown widget follows the current design, hero/timing widgets follow the place clock, and the global GeoNames offline city index is bundled (CC-BY-4.0)
+- The Android exact-alarm permissions are removed (all scheduled notifications and widget alarms already use inexact modes)
+- Version codes 622 (arm64-v8a) / 623 (x86_64) in the *10+digit ABI scheme

@@ -17,6 +17,15 @@ Format:
 - <key behaviour or constraint>
 - <where it lives: files / services / providers>
 ```
+## 2026-12-21 - 0.9.36+62
+
+### Bundled city index shipped as plain JSON for F-Droid
+
+F-Droid's source scanner rejects compressed assets (`Found gzip file archive at assets/data/cities.json.gz`), so the global city index is now plain `assets/data/cities.json` instead of `cities.json.gz`.
+- `scripts/build_cities_index.mjs` writes plain JSON (never gzip/zip); `LocationService` decodes `assets/data/cities.json` off the main thread via `compute`, without `dart:io` `gzip`. Android packaging deflates the asset in the APK so size stays comparable.
+- Do not bundle archives under `assets/` without checking the F-Droid scan: the build fails before compilation if gzip/zip magic is found in source.
+- Paths: `assets/data/cities.json`, `scripts/build_cities_index.mjs`, `lib/services/location_service.dart`, `pubspec.yaml`; regression: `test/offline_city_index_test.dart`, `test/fastlane_metadata_test.dart`. Release: version 0.9.36+62, fastlane changelogs 612/613/622/623.
+
 ## 2026-12-21 - 0.9.35+61
 
 ### Landscape phones keep the compact layout

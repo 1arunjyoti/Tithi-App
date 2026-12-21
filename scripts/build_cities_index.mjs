@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Rebuilds assets/data/cities.json.gz from the GeoNames gazetteer.
+// Rebuilds assets/data/cities.json from the GeoNames gazetteer.
 //
 // Source files (all from https://download.geonames.org/export/dump/, CC-BY-4.0):
 //   cities500.zip           -> cities500.txt
@@ -8,15 +8,15 @@
 // Usage:
 //   node scripts/build_cities_index.mjs <geonames-dump-dir>
 //
-// The output is deterministic: sorted by country/city/admin and gzipped at
-// level 9. No population values are shipped; `rank` is a compact 0-5
+// The output is deterministic: sorted by country/city/admin and written as
+// plain JSON (never gzip/zip: F-Droid's source scanner rejects archive
+// assets). No population values are shipped; `rank` is a compact 0-5
 // importance tier derived at build time from the administrative feature code
 // (5 = national capital, 4 = first-order seat or major city) and, for lower
 // tiers, from the source population bucket.
 
 import fs from 'node:fs';
 import path from 'node:path';
-import zlib from 'node:zlib';
 
 const geoDir = process.argv[2];
 if (!geoDir) {
@@ -136,12 +136,10 @@ cities.sort((a, b) => {
 });
 
 const json = JSON.stringify(cities);
-const gz = zlib.gzipSync(Buffer.from(json, 'utf8'), { level: 9 });
-const outPath = path.resolve('assets/data/cities.json.gz');
-fs.writeFileSync(outPath, gz);
+const outPath = path.resolve('assets/data/cities.json');
+fs.writeFileSync(outPath, json);
 
 console.log(
   `Wrote ${outPath}: ${cities.length} places, ` +
-    `${(json.length / 1048576).toFixed(2)} MB JSON, ` +
-    `${(gz.length / 1048576).toFixed(2)} MB gzip`,
+    `${(Buffer.byteLength(json, 'utf8') / 1048576).toFixed(2)} MB JSON`,
 );

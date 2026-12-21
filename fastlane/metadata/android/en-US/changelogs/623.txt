@@ -1,0 +1,1 @@
+0.9.36: Fixes the F-Droid build by shipping the bundled city index as plain JSON instead of gzip. Includes 0.9.35: home location pull-to-refresh, compact landscape-phone layout, redesigned countdown and place-clock widgets, global offline city index.

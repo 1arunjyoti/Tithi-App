@@ -1,7 +1,7 @@
 name: tithi
 description: "Hindu Panchang with tithi timings, festivals, moon phases and eclipses."
 publish_to: "none"
-version: 0.9.35+61
+version: 0.9.36+62
 environment:
   # Pinned to the Flutter version used locally, in CI, and by the F-Droid
   # reproducible-build recipe (see .fvmrc). SDK-pinned packages (e.g.
@@ -87,7 +87,7 @@ flutter:
     - assets/ephe/
     - assets/festivals.json
     - assets/data/shlokas.json
-    - assets/data/cities.json.gz
+    - assets/data/cities.json
     - assets/images/
     - assets/images/festival/
     - assets/icons/
